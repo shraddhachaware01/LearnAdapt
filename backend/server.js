@@ -11,6 +11,9 @@ const PracticeResult = require('./models/PracticeResult');
 
 const app = express();
 const PORT = process.env.PORT || 5001;
+const PYTHON_AI_URL =
+    process.env.PYTHON_AI_URL || 'http://127.0.0.1:8001';
+
 
 // CORS configuration
 
@@ -228,7 +231,7 @@ app.get('/api/practice-results', async (req, res) => {
 app.post('/api/analyze-performance', async (req, res) => {
   try {
     const response = await fetch(
-      'http://127.0.0.1:8001/analyze',
+      `${PYTHON_AI_URL}/analyze`,
       {
         method: 'POST',
         headers: {
@@ -325,7 +328,7 @@ app.post('/api/analyze-practice-gaps', async (req, res) => {
     }
 
     const response = await fetch(
-      'http://127.0.0.1:8001/analyze-practice-gaps',
+    `${PYTHON_AI_URL}/analyze-practice-gaps`,
       {
         method: 'POST',
         headers: {
