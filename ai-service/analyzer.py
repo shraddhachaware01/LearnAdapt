@@ -201,3 +201,70 @@ def analyze_practice_gaps(practice_results):
             else "Complete practice questions to generate gap analysis."
         )
     }
+def analyze_combined_performance(diagnostic_result, practice_results):
+    """
+    Combines the diagnostic quiz baseline with ongoing
+    practice performance without averaging their scores.
+    """
+
+    diagnostic_baseline = None
+
+    # 1. Analyze the latest diagnostic quiz
+    if diagnostic_result:
+        concept_scores = diagnostic_result.get("conceptScores", {})
+
+        strong_concepts = []
+        weak_concepts = []
+        developing_concepts = []
+
+        concept_analysis = {}
+
+        for concept, percentage in concept_scores.items():
+
+            if (
+                not isinstance(percentage, (int, float))
+                or isinstance(percentage, bool)
+                or percentage < 0
+                or percentage > 100
+            ):
+                continue
+
+            percentage = round(percentage)
+
+            if percentage >= 80:
+                level = "Strong"
+                strong_concepts.append(concept)
+
+            elif percentage < 50:
+                level = "Needs Practice"
+                weak_concepts.append(concept)
+
+            else:
+                level = "Developing"
+                developing_concepts.append(concept)
+
+            concept_analysis[concept] = {
+                "percentage": percentage,
+                "level": level
+            }
+
+        diagnostic_baseline = {
+            "overall_score": diagnostic_result.get("score", 0),
+            "overall_percentage": diagnostic_result.get("percentage", 0),
+            "concept_analysis": concept_analysis,
+            "strong_concepts": strong_concepts,
+            "weak_concepts": weak_concepts,
+            "developing_concepts": developing_concepts
+        }
+
+    # 2. Analyze ongoing practice performance
+    practice_analysis = analyze_practice_gaps(practice_results)
+
+    # 3. Return both analyses separately
+    return {
+        "diagnostic_baseline": diagnostic_baseline,
+        "practice_analysis": practice_analysis,
+        "message": (
+            "Diagnostic and practice performance analyzed successfully."
+        )
+    }

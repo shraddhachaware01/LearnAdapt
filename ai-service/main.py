@@ -3,7 +3,11 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from typing import Dict, List, Literal
 
-from analyzer import analyze_performance, analyze_practice_gaps
+from analyzer import (
+    analyze_performance,
+    analyze_practice_gaps,
+    analyze_combined_performance
+)
 
 app = FastAPI(
     title="LearnAdapt AI Service",
@@ -12,7 +16,7 @@ app = FastAPI(
 )
 
 
-# Existing diagnostic quiz models
+# Diagnostic Quiz Models
 class ConceptScore(BaseModel):
     correct: int
     total: int
@@ -22,7 +26,7 @@ class StudentPerformance(BaseModel):
     concept_scores: Dict[str, ConceptScore]
 
 
-# Smart Gap Detector models
+# Smart Gap Detector Models
 class PracticeAnswer(BaseModel):
     questionIndex: int = Field(ge=0)
     selectedAnswer: int = Field(ge=0)
@@ -42,6 +46,13 @@ class PracticePerformance(BaseModel):
     practice_results: List[PracticeResult]
 
 
+# Combined Performance Model
+class CombinedPerformance(BaseModel):
+    diagnostic_result: Dict | None = None
+    practice_results: List[PracticeResult] = Field(default_factory=list)
+
+
+# Home Route
 @app.get("/")
 def home():
     return {
@@ -49,6 +60,7 @@ def home():
     }
 
 
+# Health Check
 @app.get("/health")
 def health_check():
     return {
@@ -57,7 +69,7 @@ def health_check():
     }
 
 
-# Existing diagnostic analysis endpoint
+# Existing Diagnostic Analysis API
 @app.post("/analyze")
 def analyze_student(data: StudentPerformance):
     try:
@@ -81,7 +93,7 @@ def analyze_student(data: StudentPerformance):
         )
 
 
-# New Smart Gap Detector endpoint
+# Existing Practice Gap Analysis API
 @app.post("/analyze-practice-gaps")
 def analyze_practice_performance(data: PracticePerformance):
     try:
@@ -95,6 +107,33 @@ def analyze_practice_performance(data: PracticePerformance):
         return {
             "success": True,
             "message": "Smart Gap Detector analysis completed",
+            "data": result
+        }
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=400,
+            detail=str(error)
+        )
+
+
+# New Combined Diagnostic + Practice Analysis API
+@app.post("/analyze-combined-performance")
+def analyze_combined_student_performance(data: CombinedPerformance):
+    try:
+        practice_results = [
+            result.model_dump()
+            for result in data.practice_results
+        ]
+
+        result = analyze_combined_performance(
+            data.diagnostic_result,
+            practice_results
+        )
+
+        return {
+            "success": True,
+            "message": "Combined performance analysis completed",
             "data": result
         }
 
