@@ -1,0 +1,131 @@
+
+.profile-page {
+  min-height: 100vh;
+  background: #f7f6fc;
+  padding: 35px 20px;
+  font-family: Arial, sans-serif;
+}
+
+.profile-container {
+  max-width: 850px;
+  margin: auto;
+}
+
+.profile-back {
+  border: none;
+  background: transparent;
+  color: #7050df;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-bottom: 25px;
+}
+
+.profile-card {
+  background: white;
+  border-radius: 20px;
+  padding: 40px;
+  text-align: center;
+  box-shadow: 0 5px 25px rgba(50, 40, 100, 0.07);
+}
+
+.profile-heading span {
+  color: #7655df;
+  font-size: 12px;
+  font-weight: bold;
+  letter-spacing: 2px;
+}
+
+.profile-heading h1 {
+  color: #29243d;
+  font-size: 30px;
+  margin: 12px 0;
+}
+
+.profile-heading p {
+  color: #858198;
+  font-size: 14px;
+}
+
+.profile-avatar {
+  width: 95px;
+  height: 95px;
+  margin: 30px auto 15px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #9875f5, #6847df);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+  font-weight: bold;
+}
+
+.profile-name {
+  color: #29243d;
+  font-size: 23px;
+  margin: 10px 0 5px;
+}
+
+.profile-role {
+  color: #89849b;
+  font-size: 14px;
+}
+
+.profile-details {
+  margin-top: 35px;
+  text-align: left;
+}
+
+.profile-detail {
+  padding: 18px 5px;
+  border-bottom: 1px solid #eeeaf7;
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+}
+
+.profile-detail span {
+  color: #858198;
+  font-size: 14px;
+}
+
+.profile-detail strong {
+  color: #302b45;
+  font-size: 14px;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.profile-logout {
+  width: 100%;
+  margin-top: 30px;
+  padding: 14px;
+  border: none;
+  border-radius: 10px;
+  background: #fceeee;
+  color: #d74444;
+  font-size: 15px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.profile-logout:hover {
+  background: #f9dddd;
+}
+
+@media (max-width: 600px) {
+  .profile-card {
+    padding: 25px 18px;
+  }
+
+  .profile-detail {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .profile-detail strong {
+    text-align: left;
+  }
+}
+

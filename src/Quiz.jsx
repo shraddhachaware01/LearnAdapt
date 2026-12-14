@@ -1,15 +1,12 @@
 
 import { useState, useEffect, useRef } from 'react';
-
 import questions from './engine/question.js';
-
 import {
   calculateScores,
   getPercentage,
   getLevel,
   generateRoadmap,
 } from './engine/scoring.js';
-
 import './Quiz.css';
 
 // Backend API URLs
@@ -35,10 +32,7 @@ function Quiz({ onQuizComplete }) {
   const [saveStatus, setSaveStatus] = useState('idle');
   const [saveError, setSaveError] = useState('');
 
-  // Stores the MongoDB document returned after saving
   const savedResultRef = useRef(null);
-
-  // Prevents duplicate processing
   const processingRef = useRef(false);
 
   const question = questions[currentQuestion];
@@ -54,7 +48,6 @@ function Quiz({ onQuizComplete }) {
 
   const conceptScores = calculateScores(questions, userAnswers);
   const roadmap = generateRoadmap(conceptScores);
-
   const overallPercentage = getPercentage(score, questions.length);
 
   const strongConcepts = Object.values(conceptScores).filter(
@@ -71,15 +64,21 @@ function Quiz({ onQuizComplete }) {
     getLevel(overallPercentage).charAt(0).toUpperCase() +
     getLevel(overallPercentage).slice(1);
 
-  // STEP 1: Save quiz result to MongoDB and return saved document
+  // STEP 1: Save quiz result to MongoDB
   async function saveQuizResult() {
-    // Reuse existing MongoDB document if already saved
     if (savedResultRef.current) {
       return savedResultRef.current;
     }
 
     setSaveStatus('saving');
     setSaveError('');
+
+    // Get authentication token
+    const token = localStorage.getItem('token');
+
+    if (!token) {
+      throw new Error('Please log in again to save your quiz result.');
+    }
 
     const result = {
       score,
@@ -110,6 +109,7 @@ function Quiz({ onQuizComplete }) {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(result),
       });
@@ -122,9 +122,7 @@ function Quiz({ onQuizComplete }) {
         );
       }
 
-      // Store the complete MongoDB document including its unique ID
       savedResultRef.current = data.data;
-
       setSaveStatus('saved');
 
       console.log('Quiz result saved successfully:', data.data);
@@ -135,21 +133,21 @@ function Quiz({ onQuizComplete }) {
       setSaveError(error.message || 'Could not connect to the backend.');
 
       console.error('Failed to save quiz result:', error);
-
       throw error;
     }
   }
 
   // STEP 2: Send performance to Python AI
-  // STEP 3: Save Python AI analysis to the same MongoDB document
+  // STEP 3: Save AI analysis to the same MongoDB document
   async function processQuizResult() {
     if (processingRef.current) return;
 
     processingRef.current = true;
 
     try {
-      // First save quiz and obtain MongoDB document ID
       const savedResult = await saveQuizResult();
+
+      const token = localStorage.getItem('token');
 
       const conceptScoresForAI = Object.fromEntries(
         Object.entries(conceptScores).map(([concept, result]) => [
@@ -166,6 +164,7 @@ function Quiz({ onQuizComplete }) {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           concept_scores: conceptScoresForAI,
@@ -186,7 +185,7 @@ function Quiz({ onQuizComplete }) {
 
       console.log('Python AI analysis successful:', aiData);
 
-      // Save AI analysis against the SAME MongoDB quiz record
+      // Save AI analysis against the same MongoDB quiz record
       try {
         const saveAIResponse = await fetch(
           `${API_URL}/${savedResult._id}/ai-analysis`,
@@ -194,6 +193,7 @@ function Quiz({ onQuizComplete }) {
             method: 'PATCH',
             headers: {
               'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
             },
             body: JSON.stringify({
               aiAnalysis: aiData,
@@ -216,7 +216,6 @@ function Quiz({ onQuizComplete }) {
           saveAIResult.data
         );
       } catch (error) {
-        // AI analysis is still available for the current dashboard session
         console.error(
           'AI analysis succeeded, but MongoDB update failed:',
           error
@@ -229,13 +228,15 @@ function Quiz({ onQuizComplete }) {
       );
 
       const updatedConceptScores = Object.fromEntries(
-        Object.entries(aiData.concept_analysis).map(([name, result]) => [
-          conceptIdsByName[name],
-          {
-            correct: result.correct,
-            total: result.total,
-          },
-        ]).filter(([concept]) => Boolean(concept))
+        Object.entries(aiData.concept_analysis)
+          .map(([name, result]) => [
+            conceptIdsByName[name],
+            {
+              correct: result.correct,
+              total: result.total,
+            },
+          ])
+          .filter(([concept]) => Boolean(concept))
       );
 
       const updatedRoadmap = aiData.roadmap
@@ -252,7 +253,6 @@ function Quiz({ onQuizComplete }) {
         weakConcepts: aiData.weak_concepts.length,
         roadmap: updatedRoadmap,
       });
-
     } catch (error) {
       console.error('Quiz processing or AI analysis failed:', error);
 

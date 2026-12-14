@@ -1,3 +1,9 @@
+
+// ============================================
+// LEARNADAPT AI - COMPLETE BACKEND SERVER
+// ============================================
+
+// Load environment variables first
 require('dotenv').config({
   path: require('path').join(__dirname, '.env'),
 });
@@ -5,26 +11,31 @@ require('dotenv').config({
 const express = require('express');
 const cors = require('cors');
 const mongoose = require('mongoose');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
 
+const User = require('./models/User');
 const QuizResult = require('./models/QuizResult');
 const PracticeResult = require('./models/PracticeResult');
 
 const app = express();
+
 const PORT = process.env.PORT || 5001;
-const PYTHON_AI_URL =
-    process.env.PYTHON_AI_URL || 'http://127.0.0.1:8001';
 
+const PYTHON_AI_URL = (
+  process.env.PYTHON_AI_URL || 'http://127.0.0.1:8001'
+).replace(/\/+$/, '');
 
-// CORS configuration
+// ============================================
+// CORS CONFIGURATION
+// ============================================
 
-// CORS configuration
 const allowedOrigins = new Set([
   'http://localhost:5173',
   'http://localhost:5174',
   'http://localhost:5175',
   'http://localhost:5176',
   'http://localhost:5177',
-
   ...(process.env.FRONTEND_URL || '')
     .split(',')
     .map((url) => url.trim())
@@ -45,14 +56,58 @@ app.use(
   })
 );
 
-app.use(express.json());
+app.use(express.json({ limit: '10mb' }));
 
-// Home route
+// ============================================
+// JWT AUTHENTICATION MIDDLEWARE
+// ============================================
+
+const authenticateToken = async (req, res, next) => {
+  try {
+    const authHeader = req.headers.authorization;
+
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return res.status(401).json({
+        success: false,
+        message: 'Access denied. Please log in.',
+      });
+    }
+
+    const token = authHeader.split(' ')[1];
+
+    const decoded = jwt.verify(
+      token,
+      process.env.JWT_SECRET
+    );
+
+    const user = await User.findById(decoded.userId)
+      .select('_id name email');
+
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        message: 'User not found. Please log in again.',
+      });
+    }
+
+    req.user = user;
+    next();
+  } catch (error) {
+    return res.status(401).json({
+      success: false,
+      message: 'Invalid or expired token. Please log in again.',
+    });
+  }
+};
+
+// ============================================
+// HOME AND HEALTH ROUTES
+// ============================================
+
 app.get('/', (req, res) => {
   res.send('LearnAdapt AI backend is running! 💜');
 });
 
-// API information
 app.get('/api', (req, res) => {
   res.json({
     project: 'LearnAdapt AI',
@@ -61,7 +116,6 @@ app.get('/api', (req, res) => {
   });
 });
 
-// Health check
 app.get('/api/health', (req, res) => {
   res.json({
     success: true,
@@ -69,46 +123,215 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Save diagnostic quiz result
-app.post('/api/quiz-results', async (req, res) => {
-  try {
-    const quizResult = new QuizResult(req.body);
-    const savedResult = await quizResult.save();
+// ============================================
+// STUDENT REGISTRATION
+// ============================================
 
-    res.status(201).json({
+app.post('/api/auth/register', async (req, res) => {
+  try {
+    const { name, email, password } = req.body;
+
+    if (!name || !email || !password) {
+      return res.status(400).json({
+        success: false,
+        message: 'All fields are required.',
+      });
+    }
+
+    if (password.length < 8) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password must contain at least 8 characters.',
+      });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const existingUser = await User.findOne({
+      email: normalizedEmail,
+    });
+
+    if (existingUser) {
+      return res.status(409).json({
+        success: false,
+        message: 'Email is already registered.',
+      });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 12);
+
+    const user = await User.create({
+      name: name.trim(),
+      email: normalizedEmail,
+      password: hashedPassword,
+    });
+
+    return res.status(201).json({
       success: true,
-      message: 'Quiz result saved successfully!',
-      data: savedResult,
+      message: 'Registration successful!',
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+      },
     });
   } catch (error) {
-    res.status(400).json({
+    console.error('Registration error:', error);
+
+    return res.status(500).json({
       success: false,
-      message: 'Could not save quiz result.',
+      message: 'Registration failed.',
       error: error.message,
     });
   }
 });
 
-// Retrieve diagnostic quiz results
-app.get('/api/quiz-results', async (req, res) => {
-  try {
-    const results = await QuizResult.find().sort({ createdAt: -1 });
+// ============================================
+// STUDENT LOGIN
+// ============================================
 
-    res.status(200).json({
+app.post('/api/auth/login', async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    if (!email || !password) {
+      return res.status(400).json({
+        success: false,
+        message: 'Email and password are required.',
+      });
+    }
+
+    const user = await User.findOne({
+      email: email.trim().toLowerCase(),
+    }).select('+password');
+
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid email or password.',
+      });
+    }
+
+    const isMatch = await bcrypt.compare(
+      password,
+      user.password
+    );
+
+    if (!isMatch) {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid email or password.',
+      });
+    }
+
+    const token = jwt.sign(
+      { userId: user._id },
+      process.env.JWT_SECRET,
+      { expiresIn: '1d' }
+    );
+
+    return res.status(200).json({
       success: true,
-      count: results.length,
-      data: results,
+      message: 'Login successful!',
+      token,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+      },
     });
   } catch (error) {
-    res.status(500).json({
+    console.error('Login error:', error);
+
+    return res.status(500).json({
       success: false,
-      message: 'Could not retrieve quiz results.',
-      error: error.message,
+      message: 'Login failed.',
     });
   }
 });
 
-// Allowed practice concepts
+// ============================================
+// GET LOGGED-IN STUDENT DETAILS
+// ============================================
+
+app.get('/api/auth/me', authenticateToken, (req, res) => {
+  return res.status(200).json({
+    success: true,
+    user: {
+      id: req.user._id,
+      name: req.user.name,
+      email: req.user.email,
+    },
+  });
+});
+
+// ============================================
+// SAVE DIAGNOSTIC QUIZ RESULT
+// ============================================
+
+app.post(
+  '/api/quiz-results',
+  authenticateToken,
+  async (req, res) => {
+    try {
+      const quizResult = new QuizResult({
+        ...req.body,
+        userId: req.user._id,
+      });
+
+      const savedResult = await quizResult.save();
+
+      return res.status(201).json({
+        success: true,
+        message: 'Quiz result saved successfully!',
+        data: savedResult,
+      });
+    } catch (error) {
+      console.error('Save quiz result error:', error);
+
+      return res.status(400).json({
+        success: false,
+        message: 'Could not save quiz result.',
+        error: error.message,
+      });
+    }
+  }
+);
+
+// ============================================
+// GET STUDENT QUIZ RESULTS
+// ============================================
+
+app.get(
+  '/api/quiz-results',
+  authenticateToken,
+  async (req, res) => {
+    try {
+      const results = await QuizResult.find({
+        userId: req.user._id,
+      }).sort({ createdAt: -1 });
+
+      return res.status(200).json({
+        success: true,
+        count: results.length,
+        data: results,
+      });
+    } catch (error) {
+      console.error('Retrieve quiz results error:', error);
+
+      return res.status(500).json({
+        success: false,
+        message: 'Could not retrieve quiz results.',
+        error: error.message,
+      });
+    }
+  }
+);
+
+// ============================================
+// ALLOWED PRACTICE CONCEPTS
+// ============================================
+
 const validPracticeConcepts = [
   'promise-basics',
   'promise-states',
@@ -117,254 +340,454 @@ const validPracticeConcepts = [
   'error-handling',
 ];
 
-// Save practice result
+const validDifficulties = ['easy', 'medium', 'hard'];
 
-app.post('/api/practice-results', async (req, res) => {
-  try {
-    const {
-      concept,
-      score,
-      totalQuestions,
-      percentage,
-      answers,
-    } = req.body;
+const validGapTypes = [
+  'conceptual',
+  'logical',
+  'application',
+];
 
-    const validDifficulties = ['easy', 'medium', 'hard'];
-    const validGapTypes = ['conceptual', 'logical', 'application'];
+// ============================================
+// SAVE PRACTICE RESULT
+// ============================================
 
-    if (
-      !validPracticeConcepts.includes(concept) ||
-      !Number.isInteger(score) ||
-      !Number.isInteger(totalQuestions) ||
-      totalQuestions < 1 ||
-      score < 0 ||
-      score > totalQuestions ||
-      !Array.isArray(answers) ||
-      answers.length !== totalQuestions ||
-      !answers.every((answer) =>
-        Number.isInteger(answer.questionIndex) &&
-        answer.questionIndex >= 0 &&
-        answer.questionIndex < totalQuestions &&
-        Number.isInteger(answer.selectedAnswer) &&
-        answer.selectedAnswer >= 0 &&
-        typeof answer.correct === 'boolean' &&
-        Number.isFinite(answer.timeTakenSeconds) &&
-        answer.timeTakenSeconds >= 0 &&
-        validDifficulties.includes(answer.difficulty) &&
-        validGapTypes.includes(answer.gapType) &&
-        typeof answer.skill === 'string' &&
-        answer.skill.trim().length > 0
-      )
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid practice result data.',
-      });
-    }
+app.post(
+  '/api/practice-results',
+  authenticateToken,
+  async (req, res) => {
+    try {
+      const {
+        concept,
+        score,
+        totalQuestions,
+        percentage,
+        answers,
+      } = req.body;
 
-    const actualScore = answers.filter(
-      (answer) => answer.correct
-    ).length;
-
-    const calculatedPercentage = Math.round(
-      (actualScore / totalQuestions) * 100
-    );
-
-    if (
-      actualScore !== score ||
-      percentage !== calculatedPercentage
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: 'Score or percentage does not match the answers.',
-      });
-    }
-
-    const savedResult = await new PracticeResult({
-      concept,
-      score,
-      totalQuestions,
-      percentage: calculatedPercentage,
-      answers,
-    }).save();
-
-    return res.status(201).json({
-      success: true,
-      message: 'Practice result saved successfully!',
-      data: savedResult,
-    });
-
-  } catch (error) {
-    console.error('Save practice result error:', error);
-
-    return res.status(500).json({
-      success: false,
-      message: 'Could not save practice result.',
-    });
-  }
-});
-
-
-// Retrieve practice results
-app.get('/api/practice-results', async (req, res) => {
-  try {
-    const results = await PracticeResult.find().sort({
-      createdAt: -1,
-    });
-
-    return res.status(200).json({
-      success: true,
-      count: results.length,
-      data: results,
-    });
-  } catch (error) {
-    console.error('Retrieve practice results error:', error);
-
-    return res.status(500).json({
-      success: false,
-      message: 'Could not retrieve practice results.',
-    });
-  }
-});
-
-// Python AI performance analysis endpoint
-app.post('/api/analyze-performance', async (req, res) => {
-  try {
-    const response = await fetch(
-      `${PYTHON_AI_URL}/analyze`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(req.body),
+      if (
+        !validPracticeConcepts.includes(concept) ||
+        !Number.isInteger(score) ||
+        !Number.isInteger(totalQuestions) ||
+        totalQuestions < 1 ||
+        score < 0 ||
+        score > totalQuestions ||
+        !Array.isArray(answers) ||
+        answers.length !== totalQuestions ||
+        !answers.every((answer) =>
+          Number.isInteger(answer.questionIndex) &&
+          answer.questionIndex >= 0 &&
+          answer.questionIndex < totalQuestions &&
+          Number.isInteger(answer.selectedAnswer) &&
+          answer.selectedAnswer >= 0 &&
+          typeof answer.correct === 'boolean' &&
+          Number.isFinite(answer.timeTakenSeconds) &&
+          answer.timeTakenSeconds >= 0 &&
+          validDifficulties.includes(answer.difficulty) &&
+          validGapTypes.includes(answer.gapType) &&
+          typeof answer.skill === 'string' &&
+          answer.skill.trim().length > 0
+        )
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid practice result data.',
+        });
       }
-    );
 
-    const result = await response.json();
+      const actualScore = answers.filter(
+        (answer) => answer.correct
+      ).length;
 
-    if (!response.ok) {
-      return res.status(response.status).json({
+      const calculatedPercentage = Math.round(
+        (actualScore / totalQuestions) * 100
+      );
+
+      if (
+        actualScore !== score ||
+        percentage !== calculatedPercentage
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: 'Score or percentage does not match the answers.',
+        });
+      }
+
+      const savedResult = await new PracticeResult({
+        userId: req.user._id,
+        concept,
+        score,
+        totalQuestions,
+        percentage: calculatedPercentage,
+        answers,
+      }).save();
+
+      return res.status(201).json({
+        success: true,
+        message: 'Practice result saved successfully!',
+        data: savedResult,
+      });
+    } catch (error) {
+      console.error('Save practice result error:', error);
+
+      return res.status(500).json({
         success: false,
-        message: 'Python AI analysis failed.',
-        error: result.detail || result.message,
+        message: 'Could not save practice result.',
+        error: error.message,
       });
     }
+  }
+);
+
+// ============================================
+// GET STUDENT PRACTICE RESULTS
+// ============================================
+
+app.get(
+  '/api/practice-results',
+  authenticateToken,
+  async (req, res) => {
+    try {
+      const results = await PracticeResult.find({
+        userId: req.user._id,
+      }).sort({ createdAt: -1 });
+
+      return res.status(200).json({
+        success: true,
+        count: results.length,
+        data: results,
+      });
+    } catch (error) {
+      console.error('Retrieve practice results error:', error);
+
+      return res.status(500).json({
+        success: false,
+        message: 'Could not retrieve practice results.',
+        error: error.message,
+      });
+    }
+  }
+);
+
+// ============================================
+// PYTHON AI PERFORMANCE ANALYSIS
+// ============================================
+
+app.post(
+  '/api/analyze-performance',
+  async (req, res) => {
+    try {
+      const response = await fetch(
+        `${PYTHON_AI_URL}/analyze`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(req.body),
+        }
+      );
+
+      const responseText = await response.text();
+
+      let result;
+
+      try {
+        result = JSON.parse(responseText);
+      } catch {
+        console.error('Invalid Python AI response:', responseText);
+
+        return res.status(502).json({
+          success: false,
+          message: 'Python AI returned an invalid response.',
+        });
+      }
+
+      if (!response.ok) {
+        return res.status(response.status).json({
+          success: false,
+          message: 'Python AI analysis failed.',
+          error: result.detail || result.message || result,
+        });
+      }
+
+      return res.status(200).json(result);
+    } catch (error) {
+      console.error('Python AI service error:', error);
+
+      return res.status(503).json({
+        success: false,
+        message: 'Python AI service is unavailable.',
+        error: error.message,
+      });
+    }
+  }
+);
+
+// ============================================
+// SAVE AI ANALYSIS TO QUIZ RESULT
+// ============================================
+
+app.patch(
+  '/api/quiz-results/:id/ai-analysis',
+  authenticateToken,
+  async (req, res) => {
+    try {
+      const { aiAnalysis } = req.body;
+
+      if (
+        !aiAnalysis ||
+        typeof aiAnalysis !== 'object' ||
+        Array.isArray(aiAnalysis)
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: 'Valid AI analysis data is required.',
+        });
+      }
+
+      const updatedResult =
+        await QuizResult.findOneAndUpdate(
+          {
+            _id: req.params.id,
+            userId: req.user._id,
+          },
+          {
+            $set: {
+              aiAnalysis,
+              weakConcepts: aiAnalysis.weak_concepts || [],
+              roadmap: aiAnalysis.roadmap || [],
+            },
+          },
+          {
+            new: true,
+            runValidators: true,
+          }
+        );
+
+      if (!updatedResult) {
+        return res.status(404).json({
+          success: false,
+          message: 'Quiz result not found.',
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: 'AI analysis saved successfully!',
+        data: updatedResult,
+      });
+    } catch (error) {
+      console.error('AI analysis update error:', error);
+
+      return res.status(500).json({
+        success: false,
+        message: 'Could not save AI analysis.',
+        error: error.message,
+      });
+    }
+  }
+);
+
+// ============================================
+// SMART GAP DETECTOR
+// ============================================
+
+
+app.post('/api/analyze-practice-gaps', authenticateToken, async (req, res) => {
+  try {
+    console.log('\n========== COMBINED SMART GAP DETECTOR ==========');
+
+    // STEP 1: Get the logged-in student's latest diagnostic quiz
+    const diagnosticResult = await QuizResult.findOne({
+      userId: req.user._id,
+    })
+      .sort({ createdAt: -1 })
+      .lean();
+
+    let formattedDiagnostic = null;
+
+    if (diagnosticResult) {
+      const conceptScores = diagnosticResult.conceptScores || {};
+
+      formattedDiagnostic = {
+        score: diagnosticResult.score,
+        percentage: diagnosticResult.percentage,
+        conceptScores:
+          conceptScores instanceof Map
+            ? Object.fromEntries(conceptScores)
+            : conceptScores,
+      };
+    }
+
+    console.log(
+      'Diagnostic result found:',
+      Boolean(formattedDiagnostic)
+    );
+
+    // STEP 2: Get this student's practice results
+    const practiceResults = await PracticeResult.find({
+      userId: req.user._id,
+    })
+      .sort({ createdAt: 1 })
+      .lean();
+
+    console.log(
+      'Practice records found:',
+      practiceResults.length
+    );
+
+    // STEP 3: Format practice answers for Python AI
+    const formattedResults = practiceResults
+      .map((attempt) => {
+        if (
+          !attempt.concept ||
+          !Array.isArray(attempt.answers)
+        ) {
+          return null;
+        }
+
+        const validAnswers = attempt.answers
+          .filter((answer) => {
+            return (
+              Number.isInteger(answer.questionIndex) &&
+              answer.questionIndex >= 0 &&
+              Number.isInteger(answer.selectedAnswer) &&
+              answer.selectedAnswer >= 0 &&
+              typeof answer.correct === 'boolean' &&
+              Number.isFinite(answer.timeTakenSeconds) &&
+              answer.timeTakenSeconds >= 0 &&
+              validDifficulties.includes(answer.difficulty) &&
+              validGapTypes.includes(answer.gapType) &&
+              typeof answer.skill === 'string' &&
+              answer.skill.trim().length > 0
+            );
+          })
+          .map((answer) => ({
+            questionIndex: answer.questionIndex,
+            selectedAnswer: answer.selectedAnswer,
+            correct: answer.correct,
+            timeTakenSeconds: answer.timeTakenSeconds,
+            difficulty: answer.difficulty,
+            gapType: answer.gapType,
+            skill: answer.skill.trim(),
+          }));
+
+        if (validAnswers.length === 0) {
+          return null;
+        }
+
+     return {
+  concept: String(attempt.concept),
+  createdAt: attempt.createdAt
+    ? new Date(attempt.createdAt).toISOString()
+    : null,
+  answers: validAnswers,
+};
+      })
+      .filter(Boolean);
+
+    console.log(
+      'Valid practice attempts:',
+      formattedResults.length
+    );
+
+    // STEP 4: Check whether any assessment data exists
+    if (!formattedDiagnostic && formattedResults.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Complete a diagnostic quiz or practice quiz first.',
+      });
+    }
+
+    // STEP 5: Send diagnostic + practice data to Python AI
+    const pythonUrl =
+      `${PYTHON_AI_URL}/analyze-combined-performance`;
+
+    console.log('Connecting to Python AI:', pythonUrl);
+
+    const pythonResponse = await fetch(pythonUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        diagnostic_result: formattedDiagnostic,
+        practice_results: formattedResults,
+      }),
+    });
+
+    // STEP 6: Read Python response
+    const responseText = await pythonResponse.text();
+    console.log("PYTHON STATUS:", pythonResponse.status);
+console.log("PYTHON RESPONSE:", responseText);
+
+    let result;
+
+    try {
+      result = JSON.parse(responseText);
+    } catch (parseError) {
+      console.error('Invalid Python response:', responseText);
+
+      return res.status(502).json({
+        success: false,
+        message: 'Python AI returned an invalid response.',
+      });
+    }
+
+    if (!pythonResponse.ok) {
+      console.error('Python AI error:', result);
+
+      return res.status(pythonResponse.status).json({
+        success: false,
+        message:
+          result.detail ||
+          result.message ||
+          'Combined AI analysis failed.',
+      });
+    }
+
+    // STEP 7: Return combined analysis to frontend
+    console.log('Combined Smart Gap Detector successful!');
+    console.log('==============================================\n');
 
     return res.status(200).json(result);
+
   } catch (error) {
-    console.error('Python AI service error:', error.message);
-
-    return res.status(503).json({
-      success: false,
-      message: 'Python AI service is unavailable.',
-    });
-  }
-});
-
-// NEW: Save Python AI analysis to an existing quiz result
-app.patch('/api/quiz-results/:id/ai-analysis', async (req, res) => {
-  try {
-    const { aiAnalysis } = req.body;
-
-    if (
-      !aiAnalysis ||
-      typeof aiAnalysis !== 'object' ||
-      Array.isArray(aiAnalysis)
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: 'Valid AI analysis data is required.',
-      });
-    }
-
-    const updatedResult = await QuizResult.findByIdAndUpdate(
-      req.params.id,
-      {
-        $set: {
-          aiAnalysis,
-          weakConcepts: aiAnalysis.weak_concepts || [],
-          roadmap: aiAnalysis.roadmap || [],
-        },
-      },
-      {
-        new: true,
-        runValidators: true,
-      }
-    );
-
-    if (!updatedResult) {
-      return res.status(404).json({
-        success: false,
-        message: 'Quiz result not found.',
-      });
-    }
-
-    return res.status(200).json({
-      success: true,
-      message: 'AI analysis saved successfully!',
-      data: updatedResult,
-    });
-  } catch (error) {
-    console.error('AI analysis update error:', error);
+    console.error('COMBINED SMART GAP ERROR:', error);
 
     return res.status(500).json({
       success: false,
-      message: 'Could not save AI analysis.',
+      message: 'Combined Smart Gap Detector failed.',
       error: error.message,
     });
   }
 });
-// Smart Gap Detector - Forward practice data to Python AI
-app.post('/api/analyze-practice-gaps', async (req, res) => {
-  try {
-    const { practice_results } = req.body;
 
-    if (!Array.isArray(practice_results)) {
-      return res.status(400).json({
-        success: false,
-        message: 'practice_results must be an array.',
-      });
-    }
 
-    const response = await fetch(
-    `${PYTHON_AI_URL}/analyze-practice-gaps`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ practice_results }),
-      }
-    );
+// ============================================
+// START SERVER AFTER CONNECTING TO MONGODB
+// ============================================
 
-    const result = await response.json();
-
-    return res.status(response.status).json(result);
-
-  } catch (error) {
-    console.error('Smart Gap Detector error:', error);
-
-    return res.status(500).json({
-      success: false,
-      message: 'Could not connect to Python AI service.',
-    });
-  }
-});
-
-// Start server after connecting to MongoDB
 async function startServer() {
   try {
     if (!process.env.MONGODB_URI) {
       throw new Error('MONGODB_URI is missing.');
     }
 
+    if (!process.env.JWT_SECRET) {
+      throw new Error('JWT_SECRET is missing.');
+    }
+
     await mongoose.connect(process.env.MONGODB_URI);
 
     console.log('MongoDB Atlas connected successfully! 💜');
+    console.log('Python AI URL:', PYTHON_AI_URL);
 
     app.listen(PORT, '0.0.0.0', () => {
-      console.log(`LearnAdapt AI server running on port ${PORT}`);
+      console.log(
+        `LearnAdapt AI server running on port ${PORT}`
+      );
     });
   } catch (error) {
     console.error('Backend startup failed:', error.message);

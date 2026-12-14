@@ -1,7 +1,22 @@
-
+from datetime import datetime
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from typing import Dict, List, Literal
+import os
+from dotenv import load_dotenv
+from google import genai
+# Load environment variables
+load_dotenv()
+
+# Initialize Gemini AI client
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+
+if not GEMINI_API_KEY:
+    raise RuntimeError("GEMINI_API_KEY is missing from .env")
+
+gemini_client = genai.Client(api_key=GEMINI_API_KEY)
+
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-4-hydrogen")
 
 from analyzer import (
     analyze_performance,
@@ -40,6 +55,7 @@ class PracticeAnswer(BaseModel):
 class PracticeResult(BaseModel):
     concept: str
     answers: List[PracticeAnswer]
+    createdAt: datetime | None = None
 
 
 class PracticePerformance(BaseModel):

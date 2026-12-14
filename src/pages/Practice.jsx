@@ -189,7 +189,12 @@ const practiceQuestions = {
   'error-handling': [
     {
       question: 'Which structure can handle an exception thrown inside an async function?',
-      options: ['if/else only', 'for/while', 'switch/case only', 'try/catch'],
+      options: [
+        'if/else only',
+        'for/while',
+        'switch/case only',
+        'try/catch',
+      ],
       answer: 3,
       explanation:
         'try/catch can catch exceptions thrown in the try block, including errors from an awaited rejected Promise.',
@@ -251,20 +256,35 @@ function Practice() {
   const [finished, setFinished] = useState(false);
   const [saveStatus, setSaveStatus] = useState('idle');
   const [saveMessage, setSaveMessage] = useState('');
+
   const questionStartTimeRef = useRef(Date.now());
 
   async function savePracticeResult(finalAnswers) {
     setSaveStatus('saving');
     setSaveMessage('Saving your practice result...');
 
-    const score = finalAnswers.filter((answer) => answer.correct).length;
-    const percentage = Math.round((score / questions.length) * 100);
+    const token = localStorage.getItem('token');
+
+    if (!token) {
+      setSaveStatus('error');
+      setSaveMessage('Please log in to save your practice result.');
+      return;
+    }
+
+    const score = finalAnswers.filter(
+      (answer) => answer.correct
+    ).length;
+
+    const percentage = Math.round(
+      (score / questions.length) * 100
+    );
 
     try {
       const response = await fetch(API_URL, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           concept,
@@ -278,6 +298,13 @@ function Practice() {
       const result = await response.json();
 
       if (!response.ok || !result.success) {
+        if (response.status === 401) {
+          localStorage.removeItem('token');
+          localStorage.removeItem('user');
+          navigate('/login', { replace: true });
+          return;
+        }
+
         throw new Error(
           result.message || 'Could not save your result.'
         );
@@ -287,6 +314,7 @@ function Practice() {
       setSaveMessage('Practice result saved successfully! 💜');
     } catch (error) {
       console.error('Practice result save error:', error);
+
       setSaveStatus('error');
       setSaveMessage(
         'Your quiz is complete, but saving failed. Check the backend and try again.'
@@ -298,8 +326,10 @@ function Practice() {
     if (selectedAnswer !== null || finished) return;
 
     const currentQuestion = questions[currentIndex];
-    // Keep fractional seconds so quick answers are not all recorded as 1 second.
-    const elapsedMilliseconds = Date.now() - questionStartTimeRef.current;
+
+    const elapsedMilliseconds =
+      Date.now() - questionStartTimeRef.current;
+
     const timeTakenSeconds = Math.max(
       0.01,
       Number((elapsedMilliseconds / 1000).toFixed(2))
@@ -325,8 +355,8 @@ function Practice() {
     if (selectedAnswer === null || finished) return;
 
     if (currentIndex === questions.length - 1) {
-      // The answer was recorded when the student selected an option.
       const finalAnswers = answers;
+
       setFinished(true);
       savePracticeResult(finalAnswers);
     } else {
@@ -346,7 +376,9 @@ function Practice() {
     questionStartTimeRef.current = Date.now();
   }
 
-  const score = answers.filter((answer) => answer.correct).length;
+  const score = answers.filter(
+    (answer) => answer.correct
+  ).length;
 
   const percentage = questions.length
     ? Math.round((score / questions.length) * 100)
@@ -372,10 +404,13 @@ function Practice() {
       <main style={styles.page}>
         <section style={styles.header}>
           <p style={styles.eyebrow}>LEARNADAPT AI · PRACTICE</p>
+
           <h1 style={styles.heading}>Practice Complete! 💜</h1>
+
           <h2 style={styles.resultScore}>
             {score} / {questions.length} correct
           </h2>
+
           <p style={styles.headerText}>
             Your practice score is {percentage}%.
           </p>
@@ -389,8 +424,8 @@ function Practice() {
                 saveStatus === 'error'
                   ? '#991b1b'
                   : saveStatus === 'saved'
-                    ? '#166534'
-                    : '#5141c5',
+                  ? '#166534'
+                  : '#5141c5',
             }}
           >
             {saveMessage}
@@ -456,7 +491,10 @@ function Practice() {
         </section>
 
         <div style={styles.actions}>
-          <button style={styles.primaryButton} onClick={restartPractice}>
+          <button
+            style={styles.primaryButton}
+            onClick={restartPractice}
+          >
             Try Again
           </button>
 
@@ -495,9 +533,11 @@ function Practice() {
 
       <section style={styles.header}>
         <p style={styles.eyebrow}>LEARNADAPT AI · PRACTICE</p>
+
         <h1 style={styles.heading}>
           {conceptNames[concept] || concept}
         </h1>
+
         <p style={styles.headerText}>
           Question {currentIndex + 1} of {questions.length}
         </p>
@@ -506,7 +546,9 @@ function Practice() {
           <div
             style={{
               ...styles.progressFill,
-              width: `${((currentIndex + 1) / questions.length) * 100}%`,
+              width: `${
+                ((currentIndex + 1) / questions.length) * 100
+              }%`,
             }}
           />
         </div>
@@ -514,7 +556,10 @@ function Practice() {
 
       <section style={styles.card}>
         <h2 style={styles.cardHeading}>{question.question}</h2>
-        <p style={styles.questionMeta}>Difficulty: {question.difficulty} · Skill: {question.skill}</p>
+
+        <p style={styles.questionMeta}>
+          Difficulty: {question.difficulty} · Skill: {question.skill}
+        </p>
 
         {question.code && (
           <pre style={styles.code}>{question.code}</pre>
@@ -587,7 +632,10 @@ function Practice() {
                 ? 'Correct! 🎉'
                 : 'Not quite — learn from this one.'}
             </strong>
-            <p style={styles.feedbackText}>{question.explanation}</p>
+
+            <p style={styles.feedbackText}>
+              {question.explanation}
+            </p>
           </div>
         )}
 

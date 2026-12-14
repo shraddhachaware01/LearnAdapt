@@ -4,10 +4,11 @@ import './Sidebar.css';
 
 const navigationItems = [
   { label: 'Dashboard', path: '/dashboard', icon: '⌂', end: true },
+  { label: 'Diagnostic Quiz', path: '/quiz', icon: '✎', end: true },
   { label: 'My Learning', path: '/learn', icon: '▤', end: true },
   { label: 'AI Insights', path: '/dashboard#ai-insights', icon: '✧' },
   { label: 'Learning Roadmap', path: '/dashboard#roadmap', icon: '⌁' },
-  { label: 'Learning Materials', path: '/materials', icon: '▣', end: true },
+
   { label: 'Videos', path: '/videos', icon: '▷', end: true },
   { label: 'My Notes', path: '/notes', icon: '✎', end: true },
   { label: 'Practice', path: '/learn/practice', icon: '✏', end: true },
@@ -37,17 +38,20 @@ function Sidebar() {
 return location.pathname === item.path;
   };
 
-  const renderLink = (item) => (
-    <NavLink
-      key={item.label}
-      to={item.path}
-      end={item.end || false}
-      className={`sidebar-link ${isItemActive(item) ? 'active' : ''}`}
-    >
-      <span className="sidebar-link-icon">{item.icon}</span>
-      <span>{item.label}</span>
-    </NavLink>
-  );
+
+const renderLink = (item) => (
+  <NavLink
+    key={item.label}
+    to={item.path}
+    end={item.end || false}
+    className={() =>
+      `sidebar-link ${isItemActive(item) ? 'active' : ''}`
+    }
+  >
+    <span className="sidebar-link-icon">{item.icon}</span>
+    <span>{item.label}</span>
+  </NavLink>
+);
 
   return (
     <aside className="learn-sidebar">

@@ -1,10 +1,8 @@
-
 import AIInsights from './components/dashboard/AIInsights';
 import OverviewCards from './components/dashboard/OverviewCards';
 import DashboardHeader from './components/dashboard/DashboardHeader';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-
+import { useNavigate, useLocation } from 'react-router-dom';
 import learningResources from './engine/resources.js';
 import { getSmartRecommendations } from './engine/smartRecommendations.js';
 import DashboardLayout from './components/dashboard/DashboardLayout';
@@ -24,10 +22,8 @@ const conceptNames = {
 function getConceptLevel(result = {}) {
   if (typeof result.level === 'string') {
     const level = result.level.toLowerCase();
-
     if (level.includes('strong')) return 'Strong';
     if (level.includes('develop')) return 'Developing';
-
     if (level.includes('practice') || level.includes('weak')) {
       return 'Needs Practice';
     }
@@ -35,13 +31,10 @@ function getConceptLevel(result = {}) {
 
   const total = Number(result.total);
   const correct = Number(result.correct) || 0;
-
-  const percentage =
-    total > 0 ? Math.round((correct / total) * 100) : 0;
+  const percentage = total > 0 ? Math.round((correct / total) * 100) : 0;
 
   if (percentage >= 80) return 'Strong';
   if (percentage < 50) return 'Needs Practice';
-
   return 'Developing';
 }
 
@@ -60,20 +53,45 @@ function getConceptPercentage(result = {}) {
 
 function Dashboard({ results, quizHistory = [] }) {
   const navigate = useNavigate();
+const location = useLocation();
+useEffect(() => {
+  if (location.hash) {
+    const sectionId = location.hash.substring(1);
+
+    document.getElementById(sectionId)?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    });
+  }
+}, [location.hash]);
+  const handleLogout = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    navigate('/login', { replace: true });
+  };
 
   const [practiceHistory, setPracticeHistory] = useState([]);
   const [practiceLoading, setPracticeLoading] = useState(true);
   const [practiceError, setPracticeError] = useState('');
 
-  // Smart Gap Detector analysis
+  // Smart Gap Detector
   const [gapAnalysis, setGapAnalysis] = useState(null);
   const [gapLoading, setGapLoading] = useState(false);
   const [gapError, setGapError] = useState('');
-  // Generate personalized learning recommendations
-const smartRecommendationData = getSmartRecommendations({
-  weakSkills: gapAnalysis?.weak_skills || [],
-  weakGaps: gapAnalysis?.weak_gaps || [],
-});
+  const [gapRefresh, setGapRefresh] = useState(0);
+
+  // Read the nested response from the Python AI service.
+  const practiceGapAnalysis =
+    gapAnalysis?.practice_analysis || gapAnalysis;
+
+  const diagnosticBaseline =
+    gapAnalysis?.diagnostic_baseline || null;
+
+  // Personalized recommendations
+  const smartRecommendationData = getSmartRecommendations({
+    weakSkills: practiceGapAnalysis?.weak_skills || [],
+    weakGaps: practiceGapAnalysis?.weak_gaps || [],
+  });
 
   // Diagnostic quiz data
   const conceptScores = results?.conceptScores || {};
@@ -155,8 +173,20 @@ const smartRecommendationData = getSmartRecommendations({
         setPracticeLoading(true);
         setPracticeError('');
 
+        const token = localStorage.getItem('token');
+
+        if (!token) {
+          navigate('/login', { replace: true });
+          return;
+        }
+
         const response = await fetch(
-          `${API_BASE_URL}/api/practice-results`
+          `${API_BASE_URL}/api/practice-results`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
         );
 
         if (!response.ok) {
@@ -192,48 +222,17 @@ const smartRecommendationData = getSmartRecommendations({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [navigate]);
 
-  // Send metadata-complete practice attempts to the Smart Gap Detector.
-  // Older attempts without gap metadata are skipped to avoid API validation errors.
+  // Ask backend to analyze saved MongoDB records.
   useEffect(() => {
     let cancelled = false;
 
     async function analyzePracticeGaps() {
-      const validPracticeResults = practiceHistory
-        .filter(
-          (attempt) =>
-            Array.isArray(attempt.answers) &&
-            attempt.answers.length > 0 &&
-            attempt.answers.every(
-              (answer) =>
-                typeof answer.correct === 'boolean' &&
-                Number.isFinite(Number(answer.timeTakenSeconds)) &&
-                ['easy', 'medium', 'hard'].includes(answer.difficulty) &&
-                ['conceptual', 'logical', 'application'].includes(answer.gapType) &&
-                typeof answer.skill === 'string' &&
-                answer.skill.trim().length > 0
-            )
-        )
-        .map((attempt) => ({
-          concept: attempt.concept,
-          answers: attempt.answers.map((answer) => ({
-            questionIndex: Number(answer.questionIndex),
-            selectedAnswer: Number(answer.selectedAnswer),
-            correct: answer.correct,
-            timeTakenSeconds: Number(answer.timeTakenSeconds),
-            difficulty: answer.difficulty,
-            gapType: answer.gapType,
-            skill: answer.skill,
-          })),
-        }));
-
-      if (validPracticeResults.length === 0) {
-        if (!cancelled) {
-          setGapAnalysis(null);
-          setGapError('');
-          setGapLoading(false);
-        }
+      if (practiceHistory.length === 0) {
+        setGapAnalysis(null);
+        setGapError('');
+        setGapLoading(false);
         return;
       }
 
@@ -241,16 +240,22 @@ const smartRecommendationData = getSmartRecommendations({
         setGapLoading(true);
         setGapError('');
 
+        const token = localStorage.getItem('token');
+
+        if (!token) {
+          navigate('/login', { replace: true });
+          return;
+        }
+
         const response = await fetch(
           `${API_BASE_URL}/api/analyze-practice-gaps`,
           {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
             },
-            body: JSON.stringify({
-              practice_results: validPracticeResults,
-            }),
+            body: JSON.stringify({}),
           }
         );
 
@@ -286,9 +291,9 @@ const smartRecommendationData = getSmartRecommendations({
     return () => {
       cancelled = true;
     };
-  }, [practiceHistory, practiceLoading]);
+  }, [practiceHistory, practiceLoading, gapRefresh, navigate]);
 
-  // Calculate statistics from saved practice attempts
+  // Calculate practice statistics
   const practiceSummary = practiceHistory.reduce(
     (summary, attempt) => {
       const score = Number(attempt.score);
@@ -328,7 +333,6 @@ const smartRecommendationData = getSmartRecommendations({
     }
   );
 
-  // Classify unique concepts using their combined practice results
   const practiceConcepts = Object.values(
     practiceSummary.concepts
   );
@@ -363,42 +367,34 @@ const smartRecommendationData = getSmartRecommendations({
           : practiceOverallPercentage !== null
             ? `${practiceOverallPercentage}%`
             : '—',
-
       description: hasQuizResults
         ? `${results.score ?? 0} of ${results.totalQuestions ?? 0} questions correct`
         : practiceSummary.total > 0
           ? `${practiceSummary.correct} of ${practiceSummary.total} practice questions correct`
           : 'Complete a quiz to see your score',
-
       icon: '🎯',
     },
     {
       title: 'Strong Concepts',
-
       value: hasQuizResults
         ? strongConcepts.length
         : practiceStrongCount,
-
       description: 'Concepts you understand well',
       icon: '💪',
     },
     {
       title: 'Needs Practice',
-
       value: hasQuizResults
         ? weakConcepts.length
         : practiceWeakCount,
-
       description: 'Concepts to improve',
       icon: '📚',
     },
     {
       title: 'Quizzes Taken',
-
       value:
         (Array.isArray(quizHistory) ? quizHistory.length : 0) +
         practiceHistory.length,
-
       description: 'Diagnostic and practice attempts',
       icon: '📝',
     },
@@ -422,33 +418,74 @@ const smartRecommendationData = getSmartRecommendations({
     <DashboardLayout>
       <main className="dashboard-page">
 
-        {/* Dashboard Header */}
+        {/* Logout Button */}
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'flex-end',
+            marginBottom: '15px',
+          }}
+        >
+          <button type="button" onClick={handleLogout}>
+            Logout
+          </button>
+        </div>
+
         <DashboardHeader />
 
         {/* Learning Overview */}
         <OverviewCards stats={stats} />
 
-        {/* AI Learning Insights */}
-        <AIInsights
-          strongConcepts={aiStrongConceptNames}
-          developingConcepts={aiDevelopingConceptNames}
-          weakConcepts={aiWeakConceptNames}
-          conceptAnalysis={conceptAnalysis}
-        />
+        
+       {/* AI Learning Insights */}
+<section id="ai-insights">
+  <AIInsights
+    strongConcepts={aiStrongConceptNames}
+    developingConcepts={aiDevelopingConceptNames}
+    weakConcepts={aiWeakConceptNames}
+    conceptAnalysis={conceptAnalysis}
+  />
+</section>
 
         {/* Smart Gap Detector */}
-        <section className="dashboard-panel" id="smart-gap-detector">
+        <section
+          className="dashboard-panel"
+          id="smart-gap-detector"
+        >
           <div className="dashboard-section-heading">
             <div>
-              <p className="dashboard-eyebrow">AI-POWERED DIAGNOSIS</p>
+              <p className="dashboard-eyebrow">
+                AI-POWERED DIAGNOSIS
+              </p>
               <h2>🧠 Smart Gap Detector</h2>
             </div>
-            <span className="dashboard-heading-icon">🔍</span>
+
+            <button
+              type="button"
+              onClick={() => setGapRefresh((prev) => prev + 1)}
+              disabled={
+                practiceLoading ||
+                gapLoading ||
+                practiceHistory.length === 0
+              }
+              style={{
+                padding: '10px 18px',
+                borderRadius: '8px',
+                border: 'none',
+                cursor: 'pointer',
+                background: '#6c5ce7',
+                color: 'white',
+                fontWeight: '600',
+              }}
+            >
+              {gapLoading ? 'Analyzing...' : '🔍 Analyze My Gaps'}
+            </button>
           </div>
 
           <p className="dashboard-subtitle">
-            Discover whether you need more conceptual understanding, logical
-            reasoning, or practical application based on your practice answers.
+            Discover whether you need more conceptual understanding,
+            logical reasoning, or practical application based on
+            your practice answers.
           </p>
 
           {practiceLoading || gapLoading ? (
@@ -456,80 +493,110 @@ const smartRecommendationData = getSmartRecommendations({
               Analyzing your practice performance...
             </p>
           ) : gapError ? (
-            <p className="dashboard-empty-message">{gapError}</p>
+            <p className="dashboard-empty-message">
+              {gapError}
+            </p>
           ) : !gapAnalysis ? (
             <p className="dashboard-empty-message">
-              Complete a new practice quiz to generate your Smart Gap Detector
-              analysis. Older attempts without gap metadata are not included.
+              Complete a new practice quiz to generate your Smart
+              Gap Detector analysis.
             </p>
-          ) : gapAnalysis.total_questions_analyzed === 0 ? (
+          ) : (practiceGapAnalysis?.total_questions_analyzed ?? 0) === 0 ? (
             <p className="dashboard-empty-message">
               Complete practice questions to generate your gap analysis.
             </p>
           ) : (
             <>
-              <div className="dashboard-resources">
+              {diagnosticBaseline && (
                 <article className="dashboard-resource-card">
-                  <h3>Overall Accuracy</h3>
+                  <h3>Diagnostic Quiz Baseline</h3>
                   <p className="dashboard-subtitle">
-                    {gapAnalysis.overall_accuracy ?? 0}%
+                    Baseline score:{' '}
+                    {diagnosticBaseline.percentage ??
+                      diagnosticBaseline.overall_score ??
+                      0}%
+                  </p>
+                  <p className="dashboard-subtitle">
+                    This score is kept separate from your practice performance.
                   </p>
                 </article>
+              )}
+
+              <div className="dashboard-resources">
+                <article className="dashboard-resource-card">
+                  <h3>Practice Overall Accuracy</h3>
+                  <p className="dashboard-subtitle">
+                    {practiceGapAnalysis?.overall_accuracy ?? 0}%
+                  </p>
+                </article>
+
                 <article className="dashboard-resource-card">
                   <h3>Questions Analyzed</h3>
                   <p className="dashboard-subtitle">
-                    {gapAnalysis.total_questions_analyzed ?? 0}
+                    {practiceGapAnalysis?.total_questions_analyzed ?? 0}
                   </p>
                 </article>
+
                 <article className="dashboard-resource-card">
                   <h3>Average Answer Time</h3>
                   <p className="dashboard-subtitle">
-                    {Number(gapAnalysis.average_answer_time_seconds || 0).toFixed(1)} seconds
+                    {Number(
+                      practiceGapAnalysis?.average_answer_time_seconds || 0
+                    ).toFixed(1)} seconds
                   </p>
                 </article>
               </div>
 
               <div className="dashboard-resources">
-                {Object.entries(gapAnalysis.gap_analysis || {}).map(
-                  ([gapType, details]) => (
-                    <article className="dashboard-resource-card" key={gapType}>
-                      <h3>
-                        {gapType.charAt(0).toUpperCase() + gapType.slice(1)} Gap
-                      </h3>
+                {Object.entries(
+                  practiceGapAnalysis?.gap_analysis || {}
+                ).map(([gapType, details]) => (
+                  <article
+                    className="dashboard-resource-card"
+                    key={gapType}
+                  >
+                    <h3>
+                      {gapType.charAt(0).toUpperCase() +
+                        gapType.slice(1)} Gap
+                    </h3>
+                    <p className="dashboard-subtitle">
+                      Accuracy: {details.accuracy ?? 0}%
+                    </p>
+                    <p className="dashboard-subtitle">
+                      Status: {details.status || 'Not classified'}
+                    </p>
+                    {details.average_time_seconds !== undefined && (
                       <p className="dashboard-subtitle">
-                        Accuracy: {details.accuracy ?? 0}%
+                        Average time:{' '}
+                        {Number(details.average_time_seconds).toFixed(1)} seconds
                       </p>
-                      <p className="dashboard-subtitle">
-                        Status: {details.status || 'Not classified'}
-                      </p>
-                      {details.average_time_seconds !== undefined && (
-                        <p className="dashboard-subtitle">
-                          Average time: {Number(details.average_time_seconds).toFixed(1)} seconds
-                        </p>
-                      )}
-                    </article>
-                  )
-                )}
+                    )}
+                  </article>
+                ))}
               </div>
 
-              {Array.isArray(gapAnalysis.weak_gaps) &&
-                gapAnalysis.weak_gaps.length > 0 && (
+              {Array.isArray(practiceGapAnalysis?.weak_gaps) &&
+                practiceGapAnalysis.weak_gaps.length > 0 && (
                   <div>
                     <h3>Areas That Need Improvement</h3>
                     <ul className="dashboard-roadmap-list">
-                      {gapAnalysis.weak_gaps.map((gap, index) => (
+                      {practiceGapAnalysis.weak_gaps.map((gap, index) => (
                         <li key={`${String(gap)}-${index}`}>
                           <div>
                             <strong>
                               {typeof gap === 'string'
                                 ? gap
-                                : gap.gap_type || gap.gapType || gap.type || 'Learning gap'}
+                                : gap.gap_type ||
+                                  gap.gapType ||
+                                  gap.type ||
+                                  'Learning gap'}
                             </strong>
-                            {typeof gap === 'object' && gap.recommendation && (
-                              <p className="dashboard-concept-detail">
-                                {gap.recommendation}
-                              </p>
-                            )}
+                            {typeof gap === 'object' &&
+                              gap.recommendation && (
+                                <p className="dashboard-concept-detail">
+                                  {gap.recommendation}
+                                </p>
+                              )}
                           </div>
                         </li>
                       ))}
@@ -537,24 +604,27 @@ const smartRecommendationData = getSmartRecommendations({
                   </div>
                 )}
 
-              {Array.isArray(gapAnalysis.weak_skills) &&
-                gapAnalysis.weak_skills.length > 0 && (
+              {Array.isArray(practiceGapAnalysis?.weak_skills) &&
+                practiceGapAnalysis.weak_skills.length > 0 && (
                   <div>
                     <h3>Skills to Practice</h3>
                     <ul className="dashboard-roadmap-list">
-                      {gapAnalysis.weak_skills.map((skill, index) => (
+                      {practiceGapAnalysis.weak_skills.map((skill, index) => (
                         <li key={`${String(skill)}-${index}`}>
                           <div>
                             <strong>
                               {typeof skill === 'string'
                                 ? skill
-                                : skill.skill || skill.name || 'Skill to improve'}
+                                : skill.skill ||
+                                  skill.name ||
+                                  'Skill to improve'}
                             </strong>
-                            {typeof skill === 'object' && skill.accuracy !== undefined && (
-                              <p className="dashboard-concept-detail">
-                                Accuracy: {skill.accuracy}%
-                              </p>
-                            )}
+                            {typeof skill === 'object' &&
+                              skill.accuracy !== undefined && (
+                                <p className="dashboard-concept-detail">
+                                  Accuracy: {skill.accuracy}%
+                                </p>
+                              )}
                           </div>
                         </li>
                       ))}
@@ -562,108 +632,108 @@ const smartRecommendationData = getSmartRecommendations({
                   </div>
                 )}
 
-              {Array.isArray(gapAnalysis.recommendations) &&
-                gapAnalysis.recommendations.length > 0 && (
+              {Array.isArray(practiceGapAnalysis?.recommendations) &&
+                practiceGapAnalysis.recommendations.length > 0 && (
                   <div>
                     <h3>Personalized Recommendations</h3>
                     <ul className="dashboard-roadmap-list">
-                      {gapAnalysis.recommendations.map((recommendation, index) => (
-                        <li key={index}>
-                          <div>
-                            {typeof recommendation === 'string'
-                              ? recommendation
-                              : recommendation.message ||
-                                recommendation.recommendation ||
-                                recommendation.title ||
-                                JSON.stringify(recommendation)}
-                          </div>
-                        </li>
-                      ))}
+                      {practiceGapAnalysis.recommendations.map(
+                        (recommendation, index) => (
+                          <li key={index}>
+                            <div>
+                              {typeof recommendation === 'string'
+                                ? recommendation
+                                : recommendation.message ||
+                                  recommendation.recommendation ||
+                                  recommendation.title ||
+                                  JSON.stringify(recommendation)}
+                            </div>
+                          </li>
+                        )
+                      )}
                     </ul>
                   </div>
                 )}
 
-{/* Smart Learning Recommendations */}
-<div className="smart-learning-recommendations">
-  <h3>🎯 Your Smart Learning Recommendations</h3>
+              {/* Smart Learning Recommendations */}
+              <div className="smart-learning-recommendations">
+                <h3>🎯 Your Smart Learning Recommendations</h3>
 
-  {smartRecommendationData.guidance.map((item) => (
-    <article key={item.gapType} className="dashboard-resource-card">
-      <h4>{item.label}</h4>
-      <p className="dashboard-subtitle">{item.description}</p>
-    </article>
-  ))}
+                {smartRecommendationData.guidance.map((item) => (
+                  <article
+                    key={item.gapType}
+                    className="dashboard-resource-card"
+                  >
+                    <h4>{item.label}</h4>
+                    <p className="dashboard-subtitle">
+                      {item.description}
+                    </p>
+                  </article>
+                ))}
 
-  {smartRecommendationData.recommendations.length > 0 ? (
-    <div className="dashboard-resources">
-      {smartRecommendationData.recommendations.map((item) => (
-        <article className="dashboard-resource-card" key={item.skill}>
-          <h4>{item.title}</h4>
+                {smartRecommendationData.recommendations.length > 0 ? (
+                  <div className="dashboard-resources">
+                    {smartRecommendationData.recommendations.map((item) => (
+                      <article
+                        className="dashboard-resource-card"
+                        key={item.skill}
+                      >
+                        <h4>{item.title}</h4>
+                        <p className="dashboard-subtitle">
+                          {item.explanation}
+                        </p>
 
-          <p className="dashboard-subtitle">
-            {item.explanation}
-          </p>
+                        <h4>📖 Recommended Notes</h4>
+                        {item.notes.map((note) => (
+                          <button
+                            type="button"
+                            key={note.slug}
+                            onClick={() => navigate(note.route)}
+                          >
+                            Read {note.title} →
+                          </button>
+                        ))}
 
-          <h4>📖 Recommended Notes</h4>
-          {item.notes.map((note) => (
-            <button
-              type="button"
-              key={note.slug}
-              onClick={() => navigate(note.route)}
-            >
-              Read {note.title} →
-            </button>
-          ))}
+                        <h4>🎥 Recommended Video</h4>
+                        {item.videos.map((video) => (
+                          <button
+                            type="button"
+                            key={video.id}
+                            onClick={() => navigate(video.route)}
+                          >
+                            Watch {video.title} →
+                          </button>
+                        ))}
 
-          <h4>🎥 Recommended Video</h4>
-          {item.videos.map((video) => (
-            <button
-              type="button"
-              key={video.id}
-              onClick={() => navigate(video.route)}
-            >
-              Watch {video.title} →
-            </button>
-          ))}
-
-          <h4>✍️ Practice</h4>
-          <button
-            type="button"
-            onClick={() => navigate(item.practiceRoute)}
-          >
-            Practice This Skill →
-          </button>
-        </article>
-      ))}
-    </div>
-  ) : (
-    <p className="dashboard-empty-message">
-      Complete more practice questions to receive skill-specific
-      learning recommendations.
-    </p>
-  )}
-</div>
-
+                        <h4>✍️ Practice</h4>
+                        <button
+                          type="button"
+                          onClick={() => navigate(item.practiceRoute)}
+                        >
+                          Practice This Skill →
+                        </button>
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="dashboard-empty-message">
+                    Complete more practice questions to receive
+                    skill-specific learning recommendations.
+                  </p>
+                )}
+              </div>
             </>
           )}
         </section>
 
         {/* Learning Progress */}
-        <section
-          className="dashboard-panel"
-          id="progress"
-        >
+        <section className="dashboard-panel" id="progress">
           <div className="dashboard-section-heading">
             <div>
-              <p className="dashboard-eyebrow">
-                YOUR PERFORMANCE
-              </p>
+              <p className="dashboard-eyebrow">YOUR PERFORMANCE</p>
               <h2>JavaScript Learning Progress</h2>
             </div>
-
-            <span className="dashboard-heading-icon">
-              📈
-            </span>
+            <span className="dashboard-heading-icon">📈</span>
           </div>
 
           <p className="dashboard-subtitle">
@@ -681,16 +751,10 @@ const smartRecommendationData = getSmartRecommendations({
                   : 'weak';
 
             return (
-              <div
-                className="dashboard-concept"
-                key={concept.id}
-              >
+              <div className="dashboard-concept" key={concept.id}>
                 <div className="dashboard-progress-header">
                   <strong>{concept.name}</strong>
-
-                  <span
-                    className={`dashboard-level ${levelClass}`}
-                  >
+                  <span className={`dashboard-level ${levelClass}`}>
                     {concept.level}
                   </span>
                 </div>
@@ -705,8 +769,7 @@ const smartRecommendationData = getSmartRecommendations({
                 </div>
 
                 <p className="dashboard-concept-detail">
-                  {concept.result.correct} of{' '}
-                  {concept.result.total} correct
+                  {concept.result.correct} of {concept.result.total} correct
                   {' · '}
                   {concept.percentage}%
                 </p>
@@ -716,30 +779,23 @@ const smartRecommendationData = getSmartRecommendations({
         </section>
 
         {/* Personalized Learning Roadmap */}
-        <section
-          className="dashboard-panel"
-          id="roadmap"
-        >
+        <section className="dashboard-panel" id="roadmap">
           <div className="dashboard-section-heading">
             <div>
-              <p className="dashboard-eyebrow">
-                YOUR NEXT STEPS
-              </p>
-
+              <p className="dashboard-eyebrow">YOUR NEXT STEPS</p>
               <h2>Your Personalized Learning Roadmap</h2>
             </div>
           </div>
 
           {!results ? (
             <p className="dashboard-subtitle">
-              Complete the JavaScript quiz to receive
-              personalized learning recommendations.
+              Complete the JavaScript quiz to receive personalized
+              learning recommendations.
             </p>
           ) : roadmap.length > 0 ? (
             <>
               <p className="dashboard-subtitle">
-                Follow these concepts in the recommended
-                learning order:
+                Follow these concepts in the recommended learning order:
               </p>
 
               <ol className="dashboard-roadmap-list">
@@ -760,7 +816,6 @@ const smartRecommendationData = getSmartRecommendations({
                         <strong>
                           {conceptNames[concept] || concept}
                         </strong>
-
                         <p className="dashboard-concept-detail">
                           Priority: {level}
                         </p>
@@ -786,13 +841,10 @@ const smartRecommendationData = getSmartRecommendations({
         </section>
 
         {/* Recommended Learning Resources */}
-        <section className="dashboard-panel">
+        <section className="dashboard-panel" id="practice-section">
           <div className="dashboard-section-heading">
             <div>
-              <p className="dashboard-eyebrow">
-                KEEP LEARNING
-              </p>
-
+              <p className="dashboard-eyebrow">KEEP LEARNING</p>
               <h2>📚 Recommended Learning Resources</h2>
             </div>
           </div>
@@ -805,8 +857,7 @@ const smartRecommendationData = getSmartRecommendations({
 
           {!results ? (
             <p className="dashboard-empty-message">
-              Your learning resources will be personalized
-              after your quiz.
+              Your learning resources will be personalized after your quiz.
             </p>
           ) : filteredResources.length > 0 ? (
             <div className="dashboard-resources">
@@ -815,9 +866,7 @@ const smartRecommendationData = getSmartRecommendations({
                   className="dashboard-resource-card"
                   key={concept}
                 >
-                  <h3>
-                    {conceptNames[concept] || concept}
-                  </h3>
+                  <h3>{conceptNames[concept] || concept}</h3>
 
                   {resources.map((resource) => (
                     <a
@@ -828,11 +877,7 @@ const smartRecommendationData = getSmartRecommendations({
                       rel="noopener noreferrer"
                     >
                       <span>{resource.title}</span>
-
-                      <span aria-hidden="true">
-                        ↗
-                      </span>
-
+                      <span aria-hidden="true">↗</span>
                       <small>{resource.type}</small>
                     </a>
                   ))}
@@ -841,8 +886,7 @@ const smartRecommendationData = getSmartRecommendations({
             </div>
           ) : (
             <p className="dashboard-empty-message">
-              🎉 All concepts are strong! Revisit any concept
-              to keep practicing.
+              🎉 All concepts are strong! Revisit any concept to keep practicing.
             </p>
           )}
         </section>
@@ -851,16 +895,10 @@ const smartRecommendationData = getSmartRecommendations({
         <section className="dashboard-panel">
           <div className="dashboard-section-heading">
             <div>
-              <p className="dashboard-eyebrow">
-                TEST YOUR KNOWLEDGE
-              </p>
-
+              <p className="dashboard-eyebrow">TEST YOUR KNOWLEDGE</p>
               <h2>Practice JavaScript Concepts</h2>
             </div>
-
-            <span className="dashboard-heading-icon">
-              ✍️
-            </span>
+            <span className="dashboard-heading-icon">✍️</span>
           </div>
 
           <p className="dashboard-subtitle">
@@ -868,27 +906,38 @@ const smartRecommendationData = getSmartRecommendations({
           </p>
 
           <div className="dashboard-resources">
-            {Object.entries(conceptNames).map(
-              ([concept, name]) => (
-                <article
-                  className="dashboard-resource-card"
-                  key={concept}
-                >
-                  <h3>{name}</h3>
+            {Object.entries(conceptNames).map(([concept, name]) => (
+              <article
+                className="dashboard-resource-card"
+                key={concept}
+              >
+                <h3>{name}</h3>
+                <p className="dashboard-subtitle">
+                  Test your understanding with practice questions.
+                </p>
+               
 
-                  <p className="dashboard-subtitle">
-                    Test your understanding with practice questions.
-                  </p>
+<button
+  type="button"
+  className="practice-start-button"
+  style={{
+    backgroundColor: "#604df5",
+    color: "#ffffff",
+    border: "1px solid #604df5",
+    borderRadius: "10px",
+    padding: "11px 18px",
+    fontSize: "13px",
+    fontWeight: 650,
+    cursor: "pointer"
+  }}
+  onClick={() => startPractice(concept)}
+>
+  Start Practice →
+</button>
 
-                  <button
-                    type="button"
-                    onClick={() => startPractice(concept)}
-                  >
-                    Start Practice →
-                  </button>
-                </article>
-              )
-            )}
+
+              </article>
+            ))}
           </div>
         </section>
 
@@ -896,17 +945,13 @@ const smartRecommendationData = getSmartRecommendations({
         <section className="dashboard-panel">
           <div className="dashboard-section-heading">
             <div>
-              <p className="dashboard-eyebrow">
-                YOUR ACTIVITY
-              </p>
-
+              <p className="dashboard-eyebrow">YOUR ACTIVITY</p>
               <h2>📊 Practice History</h2>
             </div>
           </div>
 
           <p className="dashboard-subtitle">
-            Review your previous practice attempts and track
-            your progress.
+            Review your previous practice attempts and track your progress.
           </p>
 
           {practiceLoading ? (
@@ -919,8 +964,8 @@ const smartRecommendationData = getSmartRecommendations({
             </p>
           ) : practiceHistory.length === 0 ? (
             <p className="dashboard-empty-message">
-              No practice attempts yet. Complete a practice
-              quiz to see your results here.
+              No practice attempts yet. Complete a practice quiz to see
+              your results here.
             </p>
           ) : (
             <div className="dashboard-resources">
@@ -930,29 +975,32 @@ const smartRecommendationData = getSmartRecommendations({
                   key={attempt._id}
                 >
                   <h3>
-                    {conceptNames[attempt.concept] ||
-                      attempt.concept}
+                    {conceptNames[attempt.concept] || attempt.concept}
                   </h3>
 
                   <p className="dashboard-subtitle">
-                    Score: {attempt.score} /{' '}
-                    {attempt.totalQuestions}
+                    Score: {attempt.score} / {attempt.totalQuestions}
                   </p>
 
-                  <div className="dashboard-progress-track">
-                    <div
-                      className="dashboard-progress-fill"
-                      style={{
-                        width: `${Math.min(
-                          100,
-                          Math.max(
-                            0,
-                            Number(attempt.percentage) || 0
-                          )
-                        )}%`,
-                      }}
-                    />
-                  </div>
+               <div className="dashboard-progress-track">
+  <div
+    className="dashboard-progress-fill"
+    style={{
+      width: `${
+        Number(attempt.totalQuestions) > 0
+          ? Math.min(
+              100,
+              Math.max(
+                0,
+                (Number(attempt.score) /
+                  Number(attempt.totalQuestions)) * 100
+              )
+            )
+          : 0
+      }%`,
+    }}
+  />
+</div>
 
                   <p className="dashboard-subtitle">
                     Result: {attempt.percentage}%
@@ -960,9 +1008,7 @@ const smartRecommendationData = getSmartRecommendations({
 
                   <small>
                     Attempted:{' '}
-                    {new Date(
-                      attempt.createdAt
-                    ).toLocaleString()}
+                    {new Date(attempt.createdAt).toLocaleString()}
                   </small>
                 </article>
               ))}
@@ -973,12 +1019,10 @@ const smartRecommendationData = getSmartRecommendations({
         {/* Footer */}
         <footer className="dashboard-footer">
           <span>LearnAdapt AI</span>
-
           <span>
             Learn smarter. Grow at your own pace. 💜
           </span>
         </footer>
-
       </main>
     </DashboardLayout>
   );

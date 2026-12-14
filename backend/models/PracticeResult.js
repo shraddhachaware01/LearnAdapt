@@ -1,17 +1,25 @@
 
-const mongoose = require('mongoose');
+const mongoose = require("mongoose");
 
 const practiceResultSchema = new mongoose.Schema(
   {
+    // Link practice result to logged-in student
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true,
+    },
+
     concept: {
       type: String,
       required: true,
       enum: [
-        'promise-basics',
-        'promise-states',
-        'then-catch',
-        'async-await',
-        'error-handling',
+        "promise-basics",
+        "promise-states",
+        "then-catch",
+        "async-await",
+        "error-handling",
       ],
     },
 
@@ -39,11 +47,13 @@ const practiceResultSchema = new mongoose.Schema(
         questionIndex: {
           type: Number,
           required: true,
+          min: 0,
         },
 
         selectedAnswer: {
           type: Number,
           required: true,
+          min: 0,
         },
 
         correct: {
@@ -59,16 +69,18 @@ const practiceResultSchema = new mongoose.Schema(
 
         difficulty: {
           type: String,
-          enum: ['easy', 'medium', 'hard'],
+          enum: ["easy", "medium", "hard"],
         },
 
         gapType: {
           type: String,
-          enum: ['conceptual', 'logical', 'application'],
+          enum: ["conceptual", "logical", "application"],
+          required: true,
         },
 
         skill: {
           type: String,
+          required: true,
           trim: true,
         },
       },
@@ -79,4 +91,7 @@ const practiceResultSchema = new mongoose.Schema(
   }
 );
 
-module.exports = mongoose.model('PracticeResult', practiceResultSchema);
+module.exports = mongoose.model(
+  "PracticeResult",
+  practiceResultSchema
+);

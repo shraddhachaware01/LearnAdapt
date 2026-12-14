@@ -3,6 +3,14 @@ const mongoose = require('mongoose');
 
 const quizResultSchema = new mongoose.Schema(
   {
+    // Link quiz result to the logged-in student
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+      index: true,
+    },
+
     score: {
       type: Number,
       required: true,

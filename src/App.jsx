@@ -1,6 +1,11 @@
+import Profile from './pages/Profile.jsx';
+import ProtectedRoute from './ProtectedRoute';
+import Login from './pages/Login.jsx';
+import Register from './pages/Register.jsx';
 import VideosPage from './pages/videos/VideosPage.jsx';
 import NoteDetail from './pages/notes/NoteDetail.jsx';
 import NotesPage from './pages/notes/NotesPage.jsx';
+
 import { useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 
@@ -139,8 +144,22 @@ function App() {
   useEffect(() => {
     async function fetchQuizResults() {
       try {
+        const token = localStorage.getItem('token');
+
+        // Clear student data if nobody is logged in
+        if (!token) {
+          setQuizHistory([]);
+          setQuizResults(null);
+          return;
+        }
+
         const response = await fetch(
-          `${API_BASE_URL}/api/quiz-results`
+          `${API_BASE_URL}/api/quiz-results`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
         );
 
         if (!response.ok) {
@@ -176,13 +195,25 @@ function App() {
               'No saved Python AI analysis found for this quiz.'
             );
           }
+        } else {
+          setQuizHistory([]);
+          setQuizResults(null);
         }
       } catch (error) {
         console.error('Quiz results fetch error:', error);
       }
     }
 
+    // Initial fetch
     fetchQuizResults();
+
+    // Fetch again after login
+    window.addEventListener('auth-change', fetchQuizResults);
+
+    // Cleanup event listener
+    return () => {
+      window.removeEventListener('auth-change', fetchQuizResults);
+    };
   }, []);
 
   return (
@@ -202,28 +233,48 @@ function App() {
         <Routes>
           <Route path="/" element={<Home />} />
 
-          <Route
-            path="/quiz"
-            element={<Quiz onQuizComplete={setQuizResults} />}
-          />
+         <Route
+  path="/quiz"
+  element={
+    <ProtectedRoute>
+      <Quiz onQuizComplete={setQuizResults} />
+    </ProtectedRoute>
+  }
+/>
 
           <Route
             path="/dashboard"
             element={
-              <Dashboard
-                results={quizResults}
-                quizHistory={quizHistory}
-              />
+              <ProtectedRoute>
+                <Dashboard
+                  results={quizResults}
+                  quizHistory={quizHistory}
+                />
+              </ProtectedRoute>
             }
           />
 
           <Route path="/learn" element={<Learn />} />
 
           <Route path="/learn/practice" element={<Practice />} />
+
           <Route path="/notes" element={<NotesPage />} />
-        
-<Route path="/notes/:topicId" element={<NoteDetail />} />
-<Route path="/videos" element={<VideosPage />} />
+
+          <Route path="/notes/:topicId" element={<NoteDetail />} />
+
+          <Route path="/videos" element={<VideosPage />} />
+
+          <Route path="/login" element={<Login />} />
+
+          <Route path="/register" element={<Register />} />
+          <Route
+  path="/profile"
+  element={
+    <ProtectedRoute>
+      <Profile />
+    </ProtectedRoute>
+  }
+/>
         </Routes>
       </BrowserRouter>
     </>

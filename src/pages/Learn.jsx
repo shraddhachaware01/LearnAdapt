@@ -1,5 +1,7 @@
-
+import hljs from 'highlight.js';
+import 'highlight.js/styles/vs2015.css';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import './Learn.css';
 
 const lessons = {
   'promise-basics': {
@@ -37,6 +39,7 @@ myPromise.then((message) => {
     ],
     answer: 0,
   },
+
   'promise-states': {
     title: 'Promise States',
     level: 'Beginner',
@@ -59,6 +62,7 @@ result.then((value) => console.log(value));`,
     options: ['Pending', 'Fulfilled', 'Rejected', 'Waiting'],
     answer: 1,
   },
+
   'then-catch': {
     title: 'Then & Catch',
     level: 'Beginner',
@@ -84,6 +88,7 @@ result.then((value) => console.log(value));`,
     options: ['start()', 'thenOnly()', 'catch()', 'repeat()'],
     answer: 2,
   },
+
   'async-await': {
     title: 'Async / Await',
     level: 'Beginner',
@@ -114,6 +119,7 @@ showMessage();`,
     ],
     answer: 1,
   },
+
   'error-handling': {
     title: 'Error Handling',
     level: 'Beginner',
@@ -157,144 +163,113 @@ function Learn() {
 
   if (!lesson) {
     return (
-      <main style={styles.page}>
-        <h1>Lesson not found</h1>
-        <p>Please select a concept from your learning roadmap.</p>
-        <button onClick={() => navigate('/dashboard')}>
-          Back to Dashboard
-        </button>
+      <main className="learn-page">
+        <section className="learn-card">
+          <h1>Lesson not found</h1>
+          <p>Please select a concept from your learning roadmap.</p>
+          <button
+            className="learn-primary-button"
+            onClick={() => navigate('/dashboard')}
+          >
+            Back to Dashboard
+          </button>
+        </section>
       </main>
     );
   }
 
   function startPractice() {
-    navigate(`/learn/practice?concept=${encodeURIComponent(concept)}`);
+    navigate(
+      `/learn/practice?concept=${encodeURIComponent(concept)}`
+    );
+  }
+
+  async function copyCode() {
+    try {
+      await navigator.clipboard.writeText(lesson.example);
+      alert('Code copied successfully!');
+    } catch (error) {
+      alert('Unable to copy code.');
+    }
   }
 
   return (
-    <main style={styles.page}>
-      <button style={styles.backButton} onClick={() => navigate('/dashboard')}>
+    <main className="learn-page">
+
+      {/* Back Button */}
+      <button
+        className="learn-back-button"
+        onClick={() => navigate('/dashboard')}
+      >
         ← Back to Dashboard
       </button>
 
-      <section style={styles.header}>
-        <p style={styles.eyebrow}>LEARNADAPT AI · PERSONALIZED LEARNING</p>
+      {/* Lesson Header */}
+      <section className="learn-header">
+        <p className="learn-eyebrow">
+          LEARNADAPT AI · PERSONALIZED LEARNING
+        </p>
+
         <h1>{lesson.title}</h1>
-        <span style={styles.level}>{lesson.level}</span>
-        <p style={styles.description}>{lesson.description}</p>
+
+        <span className="learn-level">
+          {lesson.level}
+        </span>
+
+        <p className="learn-description">
+          {lesson.description}
+        </p>
       </section>
 
-      <section style={styles.card}>
-        <h2>What you will learn</h2>
-        <ul style={styles.list}>
+      {/* What You Will Learn */}
+      <section className="learn-card">
+        <h2>What You Will Learn</h2>
+
+        <ul className="learn-list">
           {lesson.topics.map((topic) => (
             <li key={topic}>{topic}</li>
           ))}
         </ul>
       </section>
 
-      <section style={styles.card}>
-        <h2>Understand with code</h2>
-        <p>Read the example and notice how the Promise is handled.</p>
-        <pre style={styles.code}>
+      {/* Code Example */}
+      <section className="learn-card">
+        <h2>Understand With Code</h2>
+
+        <p>
+          Read the example and notice how the Promise is handled.
+        </p>
+
+        <pre className="learn-code">
           <code>{lesson.example}</code>
         </pre>
+
+        <div style={{ textAlign: 'center' }}>
+          <button
+            className="learn-secondary-button"
+            onClick={copyCode}
+          >
+            📋 Copy Code
+          </button>
+        </div>
+      </section>
+
+      {/* Practice Section */}
+      <section className="learn-card learn-practice">
+        <h2>Check Your Understanding</h2>
+
+        <p>{lesson.practice}</p>
+
         <button
-          style={styles.secondaryButton}
-          onClick={() => navigator.clipboard?.writeText(lesson.example)}
+          className="learn-primary-button"
+          onClick={startPractice}
         >
-          Copy code
+          Start Practice →
         </button>
       </section>
 
-      <section style={styles.card}>
-        <h2>Check your understanding</h2>
-        <p>{lesson.practice}</p>
-        <button style={styles.primaryButton} onClick={startPractice}>
-          Start practice →
-        </button>
-      </section>
     </main>
   );
 }
-
-const styles = {
-  page: {
-    maxWidth: '900px',
-    margin: '0 auto',
-    padding: '32px 20px 60px',
-    fontFamily: 'Arial, sans-serif',
-    color: '#24213b',
-  },
-  backButton: {
-    border: 'none',
-    background: 'transparent',
-    color: '#5b4bd8',
-    cursor: 'pointer',
-    fontSize: '15px',
-    marginBottom: '24px',
-  },
-  header: {
-    padding: '30px',
-    borderRadius: '20px',
-    background: '#f2efff',
-    marginBottom: '22px',
-  },
-  eyebrow: {
-    fontSize: '12px',
-    fontWeight: 'bold',
-    letterSpacing: '1px',
-    color: '#6554c0',
-  },
-  level: {
-    display: 'inline-block',
-    padding: '6px 12px',
-    borderRadius: '20px',
-    background: '#e3dcff',
-    color: '#5141a5',
-    fontSize: '13px',
-  },
-  description: {
-    lineHeight: 1.7,
-    marginBottom: 0,
-  },
-  card: {
-    padding: '24px',
-    border: '1px solid #e9e6f2',
-    borderRadius: '16px',
-    marginBottom: '20px',
-    background: '#fff',
-  },
-  list: {
-    lineHeight: 2,
-    paddingLeft: '22px',
-  },
-  code: {
-    padding: '18px',
-    borderRadius: '12px',
-    background: '#201d32',
-    color: '#f3f0ff',
-    overflowX: 'auto',
-    whiteSpace: 'pre-wrap',
-    lineHeight: 1.6,
-    fontSize: '13px',
-  },
-  primaryButton: {
-    padding: '12px 18px',
-    border: 'none',
-    borderRadius: '10px',
-    background: '#6554d9',
-    color: '#fff',
-    cursor: 'pointer',
-    fontWeight: 'bold',
-  },
-  secondaryButton: {
-    padding: '9px 14px',
-    border: '1px solid #d9d3ee',
-    borderRadius: '8px',
-    background: '#fff',
-    cursor: 'pointer',
-  },
-};
 
 export default Learn;
