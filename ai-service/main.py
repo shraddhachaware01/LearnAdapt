@@ -15,7 +15,6 @@ if not GEMINI_API_KEY:
     raise RuntimeError("GEMINI_API_KEY is missing from .env")
 
 gemini_client = genai.Client(api_key=GEMINI_API_KEY)
-
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-4-hydrogen")
 
 from analyzer import (
@@ -157,4 +156,76 @@ def analyze_combined_student_performance(data: CombinedPerformance):
         raise HTTPException(
             status_code=400,
             detail=str(error)
+        )
+
+class ChatMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(..., min_length=1, max_length=5000)
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(..., min_length=1, max_length=5000)
+    history: List[ChatMessage] = Field(default_factory=list)
+
+
+@app.post("/chat")
+async def chat_with_tutor(request: ChatRequest):
+    try:
+        system_instruction = """
+        You are LearnAdapt AI Tutor, a helpful, friendly, general-purpose AI tutor.
+
+        Answer questions about programming, AI, engineering, academics,
+        career development, interview preparation, and general knowledge.
+
+        Explain concepts in simple language with examples when useful.
+        For coding questions, provide correct and readable code.
+        If a question is unclear, ask for clarification.
+        Be supportive, accurate, and honest. Do not invent facts.
+        """
+
+        contents = []
+
+        # Include recent conversation history
+        for item in request.history[-12:]:
+            contents.append({
+                "role": "model" if item.role == "assistant" else "user",
+                "parts": [{"text": item.content}]
+            })
+
+        # Add the latest user message
+        contents.append({
+            "role": "user",
+            "parts": [{"text": request.message}]
+        })
+
+        response = gemini_client.models.generate_content(
+            model=GEMINI_MODEL,
+            contents=contents,
+            config={
+                "system_instruction": system_instruction,
+                "temperature": 0.7,
+            }
+        )
+
+        answer = response.text
+
+        if not answer:
+            raise HTTPException(
+                status_code=502,
+                detail="The AI tutor returned an empty response."
+            )
+
+        return {
+            "success": True,
+            "reply": answer,
+            "model": GEMINI_MODEL
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        print("Gemini Chat Error:", str(e))
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to generate an AI response. Please try again."
         )

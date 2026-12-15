@@ -1,4 +1,5 @@
-import Profile from './pages/Profile.jsx';
+ import AITutor from './pages/AITutor.jsx';
+ import Profile from './pages/Profile.jsx';
 import ProtectedRoute from './ProtectedRoute';
 import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
@@ -272,6 +273,14 @@ function App() {
   element={
     <ProtectedRoute>
       <Profile />
+    </ProtectedRoute>
+  }
+/>
+<Route
+  path="/ai-tutor"
+  element={
+    <ProtectedRoute>
+      <AITutor />
     </ProtectedRoute>
   }
 />

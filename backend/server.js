@@ -525,6 +525,110 @@ app.post(
 );
 
 // ============================================
+// AI TUTOR CHAT - GEMINI THROUGH PYTHON FASTAPI
+// ============================================
+
+app.post(
+  '/api/ai-chat',
+  authenticateToken,
+  async (req, res) => {
+    try {
+      const { message, history = [] } = req.body;
+
+      // Validate user message
+      if (
+        typeof message !== 'string' ||
+        !message.trim() ||
+        message.length > 5000
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: 'Please enter a valid message (maximum 5000 characters).',
+        });
+      }
+
+      // Validate conversation history
+      if (
+        !Array.isArray(history) ||
+        !history.every(
+          (item) =>
+            item &&
+            ['user', 'assistant'].includes(item.role) &&
+            typeof item.content === 'string' &&
+            item.content.length <= 5000
+        )
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid chat history.',
+        });
+      }
+
+      console.log('AI Tutor request received from:', req.user.email);
+
+      // Connect Node.js to Python FastAPI
+      const pythonResponse = await fetch(
+        `${PYTHON_AI_URL}/chat`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            message: message.trim(),
+            history: history.slice(-12),
+          }),
+        }
+      );
+
+      const responseText = await pythonResponse.text();
+
+      let result;
+
+      try {
+        result = JSON.parse(responseText);
+      } catch {
+        console.error('Invalid Python AI response:', responseText);
+
+        return res.status(502).json({
+          success: false,
+          message: 'Python AI returned an invalid response.',
+        });
+      }
+
+      if (!pythonResponse.ok) {
+        console.error('Gemini AI error:', result);
+
+        return res.status(pythonResponse.status).json({
+          success: false,
+          message:
+            result.detail ||
+            result.message ||
+            'AI Tutor could not generate a response.',
+        });
+      }
+
+      console.log('AI Tutor response generated successfully!');
+
+      return res.status(200).json({
+        success: true,
+        reply: result.reply,
+        model: result.model,
+      });
+
+    } catch (error) {
+      console.error('AI Tutor backend error:', error);
+
+      return res.status(503).json({
+        success: false,
+        message: 'AI Tutor service is currently unavailable.',
+      });
+    }
+  }
+);
+
+
+// ============================================
 // SAVE AI ANALYSIS TO QUIZ RESULT
 // ============================================
 

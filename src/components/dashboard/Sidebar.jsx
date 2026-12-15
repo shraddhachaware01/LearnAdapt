@@ -7,8 +7,8 @@ const navigationItems = [
   { label: 'Diagnostic Quiz', path: '/quiz', icon: '✎', end: true },
   { label: 'My Learning', path: '/learn', icon: '▤', end: true },
   { label: 'AI Insights', path: '/dashboard#ai-insights', icon: '✧' },
+  { label: 'AI Tutor', path: '/ai-tutor', icon: '🤖', end: true },
   { label: 'Learning Roadmap', path: '/dashboard#roadmap', icon: '⌁' },
-
   { label: 'Videos', path: '/videos', icon: '▷', end: true },
   { label: 'My Notes', path: '/notes', icon: '✎', end: true },
   { label: 'Practice', path: '/learn/practice', icon: '✏', end: true },
