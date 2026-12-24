@@ -1,5 +1,9 @@
 
 import { useState, useRef, useEffect } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import rehypeHighlight from "rehype-highlight";
+import "highlight.js/styles/github.css";
 import "./AITutor.css";
 
 const API_BASE_URL =
@@ -31,78 +35,196 @@ const suggestions = [
 
 function AITutor() {
   const [messages, setMessages] = useState([]);
+    const [conversationId, setConversationId] = useState(null);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [failedMessage, setFailedMessage] = useState("");
   const messagesEndRef = useRef(null);
+  const [conversations, setConversations] = useState([]);
 
+const loadConversations = async () => {
+  try {
+    const token = localStorage.getItem("token");
+
+    const response = await fetch(
+      `${API_BASE_URL}/api/ai-conversations`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Unable to load conversations.");
+    }
+
+    setConversations(data.conversations || []);
+  } catch (error) {
+    console.error("Load conversations error:", error);
+  }
+};
+const openConversation = async (id) => {
+  try {
+    const token = localStorage.getItem("token");
+
+    const response = await fetch(
+      `${API_BASE_URL}/api/ai-conversations/${id}`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Unable to open conversation.");
+    }
+
+    setConversationId(data.conversation._id);
+    setMessages(data.conversation.messages || []);
+    setInput("");
+
+  } catch (error) {
+    console.error("Open conversation error:", error);
+    alert(error.message);
+  }
+};
+const deleteConversation = async (id) => {
+  const confirmed = window.confirm(
+    "Are you sure you want to delete this conversation?"
+  );
+
+  if (!confirmed) return;
+
+  try {
+    const token = localStorage.getItem("token");
+
+    const response = await fetch(
+      `${API_BASE_URL}/api/ai-conversations/${id}`,
+      {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Unable to delete conversation.");
+    }
+
+    if (conversationId === id) {
+      clearChat();
+    }
+
+    await loadConversations();
+
+  } catch (error) {
+    console.error("Delete conversation error:", error);
+    alert(error.message);
+  }
+};
+useEffect(() => {
+  loadConversations();
+}, []);
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading]);
 
-  const sendMessage = async (text = input) => {
-    const userMessage = text.trim();
+  
+const sendMessage = async (
+  text = input,
+  isRetry = false,
+  isRegenerate = false
+) => {
+  const userMessage = text.trim();
 
-    if (!userMessage || loading) return;
+  if (!userMessage || loading) return;
 
-    const updatedMessages = [
-      ...messages,
-      { role: "user", content: userMessage },
-    ];
+  // Avoid adding the same user question again during retry
+  const updatedMessages =
+  isRetry || isRegenerate
+    ? messages.slice(0, -1)
+    : [...messages, { role: "user", content: userMessage }];
 
+  if (!isRetry) {
     setMessages(updatedMessages);
     setInput("");
-    setLoading(true);
+  } else {
+    setMessages(updatedMessages);
+  }
 
-    try {
-      const token = localStorage.getItem("token");
+  setLoading(true);
 
-      const response = await fetch(`${API_BASE_URL}/api/ai-chat`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({
-          message: userMessage,
-          history: messages.slice(-12),
-        }),
-      });
+  try {
+    const token = localStorage.getItem("token");
 
-      const data = await response.json();
+    const response = await fetch(`${API_BASE_URL}/api/ai-chat`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({
+        message: userMessage,
+        conversationId: conversationId,
+      }),
+    });
 
-      if (!response.ok) {
-        throw new Error(data.detail || data.message || "Unable to get AI response.");
-      }
+    const data = await response.json();
 
-      setMessages([
-        ...updatedMessages,
-        {
-          role: "assistant",
-          content: data.reply,
-        },
-      ]);
-    } catch (error) {
-      setMessages([
-        ...updatedMessages,
-        {
-          role: "assistant",
-          content: `Sorry, something went wrong: ${error.message}`,
-        },
-      ]);
-    } finally {
-      setLoading(false);
+    if (!response.ok) {
+      throw new Error(
+        data.detail || data.message || "Unable to get AI response."
+      );
     }
-  };
+
+    setConversationId(data.conversationId);
+
+    setMessages([
+      ...updatedMessages,
+      {
+        role: "assistant",
+        content: data.reply,
+      },
+    ]);
+
+    await loadConversations();
+  } catch (error) {
+    console.error("AI Tutor error:", error);
+
+    setMessages([
+      ...updatedMessages,
+      {
+        role: "assistant",
+        content: `Sorry, something went wrong: ${error.message}`,
+        isError: true,
+        retryText: userMessage,
+      },
+    ]);
+  } finally {
+    setLoading(false);
+  }
+};
+
 
   const handleSubmit = (e) => {
     e.preventDefault();
     sendMessage();
   };
 
-  const clearChat = () => {
-    setMessages([]);
-    setInput("");
-  };
+ const clearChat = () => {
+  setMessages([]);
+  setInput("");
+  setConversationId(null);
+};
 
   return (
     <div className="ai-tutor-page">
@@ -118,6 +240,37 @@ function AITutor() {
         <button className="new-chat-btn" onClick={clearChat}>
           <span>＋</span> New Chat
         </button>
+        <div className="ai-conversation-list">
+  <h3>Recent Conversations</h3>
+
+  {conversations.length === 0 ? (
+    <p className="ai-empty-history">No saved chats yet.</p>
+  ) : (
+    conversations.map((conversation) => (
+     <div className="ai-conversation-item-wrapper" key={conversation._id}>
+  <button
+    className={`ai-conversation-item ${
+      conversationId === conversation._id ? "active" : ""
+    }`}
+    onClick={() => openConversation(conversation._id)}
+  >
+    <span>💬</span>
+    <span className="ai-conversation-title">
+      {conversation.title}
+    </span>
+  </button>
+
+  <button
+    className="ai-delete-chat-btn"
+    onClick={() => deleteConversation(conversation._id)}
+    title="Delete conversation"
+  >
+    🗑️
+  </button>
+</div>
+    ))
+  )}
+</div>
 
         <div className="ai-sidebar-info">
           <span>✦</span>
@@ -181,10 +334,72 @@ function AITutor() {
                     <strong>
                       {message.role === "user" ? "You" : "LearnAdapt AI"}
                     </strong>
-                    <p>{message.content}</p>
-                  </div>
-                </div>
-              ))}
+                  <div className="ai-markdown-content">
+  <ReactMarkdown
+  remarkPlugins={[remarkGfm]}
+  rehypePlugins={[rehypeHighlight]}
+  components={{
+    pre: ({ children, ...props }) => {
+      const codeText = String(
+        children?.props?.children ?? ""
+      );
+
+      return (
+        <div className="ai-code-block">
+          <button
+            className="ai-copy-code-btn"
+            onClick={() =>
+              navigator.clipboard.writeText(codeText)
+            }
+            type="button"
+          >
+            Copy Code
+          </button>
+
+          <pre {...props}>{children}</pre>
+        </div>
+      );
+    },
+  }}
+>
+  {message.content}
+
+{message.content}
+</ReactMarkdown>
+</div>
+
+{message.role === "assistant" &&
+  !message.isError &&
+  index === messages.length - 1 &&
+  messages[index - 1]?.role === "user" && (
+    <button
+      type="button"
+      className="ai-regenerate-btn"
+      disabled={loading}
+      onClick={() =>
+        sendMessage(messages[index - 1].content, false, true)
+      }
+    >
+      🔄 Regenerate
+    </button>
+  )}
+
+
+{message.isError && (
+  <button
+    type="button"
+    className="ai-retry-btn"
+    disabled={loading}
+    onClick={() => sendMessage(message.retryText, true)}
+  >
+    🔄 Retry
+  </button>
+)}
+
+</div>
+</div>
+))}
+
 
               {loading && (
                 <div className="ai-message assistant">

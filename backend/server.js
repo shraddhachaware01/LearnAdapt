@@ -13,10 +13,10 @@ const cors = require('cors');
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-
 const User = require('./models/User');
 const QuizResult = require('./models/QuizResult');
 const PracticeResult = require('./models/PracticeResult');
+const ChatConversation = require('./models/ChatConversation');
 
 const app = express();
 
@@ -524,8 +524,9 @@ app.post(
   }
 );
 
+
 // ============================================
-// AI TUTOR CHAT - GEMINI THROUGH PYTHON FASTAPI
+// AI TUTOR CHAT - GEMINI + MONGODB HISTORY
 // ============================================
 
 app.post(
@@ -533,7 +534,7 @@ app.post(
   authenticateToken,
   async (req, res) => {
     try {
-      const { message, history = [] } = req.body;
+      const { message, conversationId } = req.body;
 
       // Validate user message
       if (
@@ -547,24 +548,46 @@ app.post(
         });
       }
 
-      // Validate conversation history
-      if (
-        !Array.isArray(history) ||
-        !history.every(
-          (item) =>
-            item &&
-            ['user', 'assistant'].includes(item.role) &&
-            typeof item.content === 'string' &&
-            item.content.length <= 5000
-        )
-      ) {
-        return res.status(400).json({
-          success: false,
-          message: 'Invalid chat history.',
+      const userMessage = message.trim();
+      let conversation = null;
+
+      // Find existing conversation, if an ID was provided
+      if (conversationId) {
+        if (
+          typeof conversationId !== 'string' ||
+          !mongoose.Types.ObjectId.isValid(conversationId)
+        ) {
+          return res.status(400).json({
+            success: false,
+            message: 'Invalid conversation ID.',
+          });
+        }
+
+        conversation = await ChatConversation.findOne({
+          _id: conversationId,
+          userId: req.user._id,
         });
+
+        if (!conversation) {
+          return res.status(404).json({
+            success: false,
+            message: 'Conversation not found.',
+          });
+        }
       }
 
-      console.log('AI Tutor request received from:', req.user.email);
+      // Use saved database history for the AI
+      const history = conversation
+        ? conversation.messages.map((item) => ({
+            role: item.role,
+            content: item.content,
+          }))
+        : [];
+
+      console.log(
+        'AI Tutor request received from:',
+        req.user.email
+      );
 
       // Connect Node.js to Python FastAPI
       const pythonResponse = await fetch(
@@ -575,7 +598,7 @@ app.post(
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            message: message.trim(),
+            message: userMessage,
             history: history.slice(-12),
           }),
         }
@@ -608,25 +631,170 @@ app.post(
         });
       }
 
-      console.log('AI Tutor response generated successfully!');
+      if (
+        typeof result.reply !== 'string' ||
+        !result.reply.trim()
+      ) {
+        return res.status(502).json({
+          success: false,
+          message: 'AI Tutor returned an empty response.',
+        });
+      }
+
+      // Save successful conversation messages in MongoDB
+      if (conversation) {
+        conversation.messages.push(
+          { role: 'user', content: userMessage },
+          { role: 'assistant', content: result.reply }
+        );
+
+        await conversation.save();
+      } else {
+        conversation = await ChatConversation.create({
+          userId: req.user._id,
+          title: userMessage.slice(0, 60),
+          messages: [
+            { role: 'user', content: userMessage },
+            { role: 'assistant', content: result.reply },
+          ],
+        });
+      }
+
+      console.log('AI Tutor response saved successfully!');
 
       return res.status(200).json({
         success: true,
         reply: result.reply,
         model: result.model,
+        conversationId: conversation._id,
       });
 
     } catch (error) {
       console.error('AI Tutor backend error:', error);
 
-      return res.status(503).json({
+      return res.status(500).json({
         success: false,
-        message: 'AI Tutor service is currently unavailable.',
+        message: 'AI Tutor could not complete your request.',
       });
     }
   }
 );
 
+// ============================================
+// AI TUTOR - CONVERSATION HISTORY
+// ============================================
+
+// GET ALL CONVERSATIONS
+app.get(
+  '/api/ai-conversations',
+  authenticateToken,
+  async (req, res) => {
+    try {
+      const conversations = await ChatConversation.find({
+        userId: req.user._id,
+      })
+        .select('title createdAt updatedAt')
+        .sort({ updatedAt: -1 });
+
+      return res.status(200).json({
+        success: true,
+        conversations,
+      });
+    } catch (error) {
+      console.error('Get conversations error:', error);
+
+      return res.status(500).json({
+        success: false,
+        message: 'Could not retrieve conversations.',
+      });
+    }
+  }
+);
+
+// GET ONE CONVERSATION
+app.get(
+  '/api/ai-conversations/:id',
+  authenticateToken,
+  async (req, res) => {
+    try {
+      const { id } = req.params;
+
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid conversation ID.',
+        });
+      }
+
+      const conversation = await ChatConversation.findOne({
+        _id: id,
+        userId: req.user._id,
+      });
+
+      if (!conversation) {
+        return res.status(404).json({
+          success: false,
+          message: 'Conversation not found.',
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        conversation,
+      });
+    } catch (error) {
+      console.error('Get conversation error:', error);
+
+      return res.status(500).json({
+        success: false,
+        message: 'Could not retrieve conversation.',
+      });
+    }
+  }
+);
+
+// DELETE ONE CONVERSATION
+app.delete(
+  '/api/ai-conversations/:id',
+  authenticateToken,
+  async (req, res) => {
+    try {
+      const { id } = req.params;
+
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid conversation ID.',
+        });
+      }
+
+      const deletedConversation =
+        await ChatConversation.findOneAndDelete({
+          _id: id,
+          userId: req.user._id,
+        });
+
+      if (!deletedConversation) {
+        return res.status(404).json({
+          success: false,
+          message: 'Conversation not found.',
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: 'Conversation deleted successfully.',
+      });
+    } catch (error) {
+      console.error('Delete conversation error:', error);
+
+      return res.status(500).json({
+        success: false,
+        message: 'Could not delete conversation.',
+      });
+    }
+  }
+);
 
 // ============================================
 // SAVE AI ANALYSIS TO QUIZ RESULT

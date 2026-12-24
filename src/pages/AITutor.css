@@ -399,3 +399,285 @@
     padding: 7px 9px;
   }
 }
+/* AI Tutor Conversation History */
+
+.ai-conversation-list {
+  margin-top: 24px;
+  padding: 0 12px;
+  overflow-y: auto;
+  max-height: 55vh;
+}
+
+.ai-conversation-list h3 {
+  color: #a9a2c5;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  margin: 0 0 12px;
+  padding: 0 8px;
+}
+
+.ai-empty-history {
+  color: #a9a2c5;
+  font-size: 13px;
+  padding: 8px;
+}
+
+.ai-conversation-item-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.ai-conversation-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1;
+  min-width: 0;
+  padding: 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #e5e1f0;
+  text-align: left;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.ai-conversation-item:hover,
+.ai-conversation-item.active {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.ai-conversation-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ai-delete-chat-btn {
+  border: none;
+  background: transparent;
+  color: #b8b1cb;
+  padding: 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.ai-delete-chat-btn:hover {
+  background: rgba(255, 80, 80, 0.15);
+  opacity: 1;
+}/* =================================
+   AI TUTOR - MARKDOWN FORMATTING
+================================= */
+
+.ai-markdown-content {
+  line-height: 1.7;
+  font-size: 14px;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
+.ai-markdown-content p {
+  margin: 8px 0;
+  line-height: 1.7;
+}
+
+.ai-markdown-content h1,
+.ai-markdown-content h2,
+.ai-markdown-content h3 {
+  margin: 18px 0 10px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: inherit;
+}
+
+.ai-markdown-content h1 {
+  font-size: 22px;
+}
+
+.ai-markdown-content h2 {
+  font-size: 19px;
+}
+
+.ai-markdown-content h3 {
+  font-size: 16px;
+}
+
+.ai-markdown-content ul,
+.ai-markdown-content ol {
+  margin: 10px 0;
+  padding-left: 24px;
+}
+
+.ai-markdown-content li {
+  margin: 5px 0;
+}
+
+.ai-markdown-content strong {
+  font-weight: 700;
+}
+
+.ai-markdown-content blockquote {
+  margin: 12px 0;
+  padding: 10px 15px;
+  border-left: 4px solid #8064d8;
+  background: rgba(128, 100, 216, 0.08);
+  border-radius: 4px;
+}
+
+.ai-markdown-content pre {
+  margin: 14px 0;
+  padding: 16px;
+  border-radius: 10px;
+  background: #1e1e2e;
+  color: #f4f4f5;
+  overflow-x: auto;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.ai-markdown-content pre code {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
+
+.ai-markdown-content :not(pre) > code {
+  background: rgba(128, 100, 216, 0.12);
+  color: #8064d8;
+  padding: 3px 6px;
+  border-radius: 5px;
+  font-size: 0.9em;
+}
+
+.ai-markdown-content table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 14px 0;
+  display: block;
+  overflow-x: auto;
+}
+
+.ai-markdown-content th,
+.ai-markdown-content td {
+  border: 1px solid #ded9eb;
+  padding: 9px 12px;
+  text-align: left;
+}
+
+.ai-markdown-content th {
+  background: rgba(128, 100, 216, 0.12);
+  font-weight: 700;
+}
+
+.ai-markdown-content a {
+  color: #8064d8;
+  text-decoration: underline;
+}/* AI Tutor - Copy Code Button */
+
+.ai-code-block {
+  position: relative;
+  margin: 14px 0;
+}
+
+.ai-code-block pre {
+  padding-top: 48px;
+}
+
+.ai-copy-code-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  padding: 6px 12px;
+  border: 1px solid #625b80;
+  border-radius: 6px;
+  background: #343047;
+  color: #ffffff;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.ai-copy-code-btn:hover {
+  background: #8064d8;
+}/* AI Tutor - Copy Answer Button */
+
+.ai-copy-answer-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 7px 12px;
+  border: 1px solid #ded9eb;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #6f55bd;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.ai-copy-answer-btn:hover {
+  background: #f3efff;
+  border-color: #8064d8;
+}
+
+/* AI Tutor - Retry Button */
+.ai-retry-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 8px 14px;
+  border: 1px solid #8064d8;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #6f55bd;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.ai-retry-btn:hover {
+  background: #f3efff;
+}
+
+.ai-retry-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* AI Tutor - Regenerate Button */
+.ai-regenerate-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0 8px;
+  padding: 8px 14px;
+  border: 1px solid #ded9eb;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #6f55bd;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.ai-regenerate-btn:hover {
+  background: #f3efff;
+  border-color: #8064d8;
+}
+
+.ai-regenerate-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
