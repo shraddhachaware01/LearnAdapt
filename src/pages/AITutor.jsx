@@ -33,6 +33,29 @@ const suggestions = [
   },
 ];
 
+const ragSuggestions = [
+  {
+    icon: "📖",
+    title: "Promise states",
+    prompt: "What are the three states of a promise?",
+  },
+  {
+    icon: "🔀",
+    title: "let vs const",
+    prompt: "What is the difference between let and const?",
+  },
+  {
+    icon: "🧺",
+    title: "Array methods",
+    prompt: "How do I remove the last element of an array?",
+  },
+  {
+    icon: "⏳",
+    title: "Async / await",
+    prompt: "How does await work in async functions?",
+  },
+];
+
 function AITutor() {
   const [messages, setMessages] = useState([]);
     const [conversationId, setConversationId] = useState(null);
@@ -41,6 +64,8 @@ function AITutor() {
   const [failedMessage, setFailedMessage] = useState("");
   const messagesEndRef = useRef(null);
   const [conversations, setConversations] = useState([]);
+  const [mode, setMode] = useState("tutor");
+  const isRagMode = mode === "rag";
 
 const loadConversations = async () => {
   try {
@@ -166,17 +191,21 @@ const sendMessage = async (
   try {
     const token = localStorage.getItem("token");
 
-    const response = await fetch(`${API_BASE_URL}/api/ai-chat`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: JSON.stringify({
-        message: userMessage,
-        conversationId: conversationId,
-      }),
-    });
+    const response = await fetch(
+      `${API_BASE_URL}${isRagMode ? "/api/rag-chat" : "/api/ai-chat"}`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify(
+          isRagMode
+            ? { question: userMessage }
+            : { message: userMessage, conversationId: conversationId }
+        ),
+      }
+    );
 
     const data = await response.json();
 
@@ -186,17 +215,23 @@ const sendMessage = async (
       );
     }
 
-    setConversationId(data.conversationId);
+    if (!isRagMode) {
+      setConversationId(data.conversationId);
+    }
 
     setMessages([
       ...updatedMessages,
       {
         role: "assistant",
         content: data.reply,
+        citations: data.citations || [],
+        refused: Boolean(data.refused),
       },
     ]);
 
-    await loadConversations();
+    if (!isRagMode) {
+      await loadConversations();
+    }
   } catch (error) {
     console.error("AI Tutor error:", error);
 
@@ -226,6 +261,12 @@ const sendMessage = async (
   setConversationId(null);
 };
 
+  const switchMode = (nextMode) => {
+    if (nextMode === mode || loading) return;
+    setMode(nextMode);
+    clearChat();
+  };
+
   return (
     <div className="ai-tutor-page">
       <aside className="ai-tutor-sidebar">
@@ -240,6 +281,7 @@ const sendMessage = async (
         <button className="new-chat-btn" onClick={clearChat}>
           <span>＋</span> New Chat
         </button>
+        {!isRagMode && (
         <div className="ai-conversation-list">
   <h3>Recent Conversations</h3>
 
@@ -272,42 +314,86 @@ const sendMessage = async (
   )}
 </div>
 
+        )}
+        {isRagMode && (
+          <div className="ai-rag-sidebar-note">
+            <h3>Course Notes Mode</h3>
+            <p>
+              Answers come only from your JavaScript notes, with the source
+              topic cited. If the notes do not cover a question, it says so
+              instead of guessing.
+            </p>
+          </div>
+        )}
+
         <div className="ai-sidebar-info">
           <span>✦</span>
           <div>
             <strong>Your AI Learning Partner</strong>
-            <p>Learn anything, one question at a time.</p>
+            <p>
+            {isRagMode
+              ? "Doubts answered from your course notes."
+              : "Learn anything, one question at a time."}
+          </p>
           </div>
         </div>
 
         <div className="ai-sidebar-footer">
-          Powered by Gemini AI
+          {isRagMode
+            ? "Extractive TF-IDF RAG · no LLM"
+            : "Powered by Gemini AI"}
         </div>
       </aside>
 
       <main className="ai-tutor-main">
         <header className="ai-tutor-header">
           <div>
-            <h2>AI Tutor</h2>
-            <p>Your personal learning assistant</p>
+            <h2>{isRagMode ? "Notes Assistant" : "AI Tutor"}</h2>
+            <p>
+              {isRagMode
+                ? "Grounded answers from your JavaScript course notes"
+                : "Your personal learning assistant"}
+            </p>
           </div>
-          <span className="ai-online-status">
-            <span></span> AI Assistant
-          </span>
+          <div className="ai-mode-toggle" role="tablist" aria-label="Assistant mode">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!isRagMode}
+              className={!isRagMode ? "active" : ""}
+              onClick={() => switchMode("tutor")}
+            >
+              AI Tutor
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={isRagMode}
+              className={isRagMode ? "active" : ""}
+              onClick={() => switchMode("rag")}
+            >
+              Course Notes (RAG)
+            </button>
+          </div>
         </header>
 
         <section className="ai-chat-area">
           {messages.length === 0 ? (
             <div className="ai-welcome">
               <div className="ai-welcome-icon">✦</div>
-              <h1>What would you like to learn today?</h1>
+              <h1>
+                {isRagMode
+                  ? "Ask a doubt from your notes"
+                  : "What would you like to learn today?"}
+              </h1>
               <p>
-                Ask me anything about programming, AI, engineering,
-                academics, career development, or general knowledge.
+                {isRagMode
+                  ? "Answers are quoted from the JavaScript notes topics (variables to error handling) and cite their source. Questions outside the notes are declined, not guessed."
+                  : "Ask me anything about programming, AI, engineering, academics, career development, or general knowledge."}
               </p>
 
               <div className="ai-suggestions">
-                {suggestions.map((item) => (
+                {(isRagMode ? ragSuggestions : suggestions).map((item) => (
                   <button
                     className="ai-suggestion-card"
                     key={item.title}
@@ -363,10 +449,24 @@ const sendMessage = async (
   }}
 >
   {message.content}
-
-{message.content}
 </ReactMarkdown>
 </div>
+
+{message.citations?.length > 0 && (
+  <div className="ai-citations">
+    <span className="ai-citations-label">Sources from your notes</span>
+    <ul>
+      {message.citations.map((citation, citationIndex) => (
+        <li key={`${citation.topicId}-${citation.heading}`}>
+          [{citationIndex + 1}] {citation.title} — {citation.heading}
+          <span className="ai-citation-score">
+            match {citation.score.toFixed(2)}
+          </span>
+        </li>
+      ))}
+    </ul>
+  </div>
+)}
 
 {message.role === "assistant" &&
   !message.isError &&
@@ -406,7 +506,9 @@ const sendMessage = async (
                   <div className="ai-message-avatar">✦</div>
                   <div className="ai-message-content">
                     <strong>LearnAdapt AI</strong>
-                    <p className="ai-typing">Thinking...</p>
+                    <p className="ai-typing">
+                      {isRagMode ? "Searching your notes..." : "Thinking..."}
+                    </p>
                   </div>
                 </div>
               )}
@@ -427,7 +529,11 @@ const sendMessage = async (
                   handleSubmit(e);
                 }
               }}
-              placeholder="Ask LearnAdapt AI anything..."
+              placeholder={
+                isRagMode
+                  ? "Ask a doubt from your JavaScript notes..."
+                  : "Ask LearnAdapt AI anything..."
+              }
               rows="1"
               disabled={loading}
             />
@@ -440,7 +546,11 @@ const sendMessage = async (
               ➤
             </button>
           </form>
-          <p>LearnAdapt AI can make mistakes. Verify important information.</p>
+          <p>
+            {isRagMode
+              ? "Notes mode quotes your course notes with citations and declines questions they do not cover."
+              : "LearnAdapt AI can make mistakes. Verify important information."}
+          </p>
         </div>
       </main>
     </div>

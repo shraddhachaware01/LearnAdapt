@@ -19,6 +19,8 @@ LearnAdapt AI aims to address this problem through concept-wise performance anal
 - **Personalized Learning Roadmap:** Receive an ordered list of concepts to review based on your performance and prerequisite relationships.
 - **Progress Visualization:** View concept-level scores using progress bars.
 - **Retake Quiz:** Attempt the quiz again to reassess your knowledge.
+- **AI Tutor:** Chat with a Gemini-backed tutor (via the Python AI service), with saved conversation history.
+- **Course Notes Assistant (RAG):** Ask doubts and get answers quoted from the JavaScript course notes, with citations — or an honest "not in your notes" when they do not cover the question. See below.
 
 ## How It Works
 
@@ -29,12 +31,79 @@ LearnAdapt AI aims to address this problem through concept-wise performance anal
 5. A learning roadmap is generated using concept prerequisites.
 6. The student can retake the quiz to reassess their understanding.
 
+## Course Notes Assistant (Grounded RAG)
+
+The AI Tutor page has two modes. **AI Tutor** is the general Gemini chat.
+**Course Notes (RAG)** is a retrieval-augmented doubt assistant grounded in
+the JavaScript notes already in this repo (the 12 topics from Introduction
+to Error Handling in `src/pages/notes/`).
+
+How it works — extractive TF-IDF RAG, no LLM and no API key:
+
+1. **Corpus:** `backend/notesCorpus.js` holds original short summaries of
+   the 12 notes topics, split into small sections (chunks). Topic ids and
+   titles mirror the notes pages so citations point back to a real note.
+2. **Retrieval:** `backend/rag.js` builds TF-IDF vectors for every chunk
+   and ranks them against the question with cosine similarity. This is
+   keyword matching, not semantic/embedding search — a question needs to
+   share vocabulary with the notes.
+3. **Answer:** the reply is assembled only from sentences in the retrieved
+   chunks (plus a notes code example when one exists). Nothing is
+   generated, so the assistant cannot invent facts beyond the notes.
+4. **Citations:** every answer lists its sources as
+   `[n] Topic title — Section heading (match score)`.
+5. **Refusal:** if the best chunk's similarity is below the threshold, or
+   most of the question's content words do not appear in the retrieved
+   notes at all, the assistant declines instead of guessing — for example,
+   closures and hoisting are not in the notes yet, so it says so.
+
+API (authenticated, same JWT as the rest of the backend):
+
+```http
+POST /api/rag-chat
+{ "question": "What are the three states of a promise?" }
+```
+
+```json
+{
+  "success": true,
+  "mode": "extractive-tfidf-rag",
+  "answer": "From your course notes:\n\n- A promise is always in one of three states: pending ... [1]",
+  "grounded": true,
+  "refused": false,
+  "citations": [
+    { "topicId": "promises", "title": "JavaScript Promises",
+      "heading": "The three promise states", "score": 0.585 }
+  ]
+}
+```
+
+`GET /api/rag-topics` lists the topics/sections the assistant can answer
+from. RAG exchanges are stateless and are not saved as conversations.
+
+Retrieval is unit-tested with Node's built-in test runner (no extra
+dependencies):
+
+```bash
+cd backend
+npm test
+```
+
+Honest limits: TF-IDF matches words, not meaning, so heavily reworded
+questions can miss relevant notes; answers are quoted note sentences, not
+a tutor's explanation; and coverage is exactly the 12 JavaScript topics in
+the corpus. Natural next steps would be embeddings for semantic retrieval
+and an LLM that phrases answers from the retrieved chunks while keeping
+the same citations and refusal rule.
+
 ## Technology Stack
 
 - **Frontend:** React.js
 - **Build Tool:** Vite
 - **Language:** JavaScript
-- **Styling:** CSS-in-JS using React inline styles
+- **Backend:** Node.js + Express + MongoDB (auth, results, chat history)
+- **AI service:** Python (FastAPI) for performance analysis and the Gemini tutor
+- **Notes RAG:** TF-IDF retrieval in plain Node.js (`backend/rag.js`), no extra dependencies
 - **Version Control:** Git and GitHub
 
 ## Getting Started

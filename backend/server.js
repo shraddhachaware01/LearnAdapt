@@ -17,6 +17,7 @@ const User = require('./models/User');
 const QuizResult = require('./models/QuizResult');
 const PracticeResult = require('./models/PracticeResult');
 const ChatConversation = require('./models/ChatConversation');
+const { answerQuestion, listTopics } = require('./rag');
 
 const app = express();
 
@@ -524,6 +525,57 @@ app.post(
   }
 );
 
+
+// ============================================
+// RAG DOUBT ASSISTANT - COURSE NOTES (TF-IDF)
+// ============================================
+// Grounded, extractive answers over the JavaScript course notes
+// (backend/notesCorpus.js + backend/rag.js). Unlike /api/ai-chat this
+// needs no LLM/API key and never invents text: it quotes retrieved note
+// sections with citations, and refuses when the notes do not cover the
+// question. Stateless — RAG exchanges are not saved as conversations.
+
+app.get('/api/rag-topics', authenticateToken, (req, res) => {
+  const topics = listTopics();
+  return res.status(200).json({
+    success: true,
+    mode: 'extractive-tfidf-rag',
+    count: topics.length,
+    topics,
+  });
+});
+
+app.post('/api/rag-chat', authenticateToken, (req, res) => {
+  const question =
+    typeof req.body?.question === 'string'
+      ? req.body.question
+      : req.body?.message;
+
+  if (
+    typeof question !== 'string' ||
+    !question.trim() ||
+    question.length > 1000
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: 'Please enter a valid question (maximum 1000 characters).',
+    });
+  }
+
+  const result = answerQuestion(question.trim());
+
+  return res.status(200).json({
+    success: true,
+    mode: 'extractive-tfidf-rag',
+    // `reply` mirrors /api/ai-chat so the tutor UI can render both modes
+    // the same way; `answer` is the explicit RAG field.
+    reply: result.answer,
+    answer: result.answer,
+    grounded: result.grounded,
+    refused: result.refused,
+    citations: result.citations,
+  });
+});
 
 // ============================================
 // AI TUTOR CHAT - GEMINI + MONGODB HISTORY
