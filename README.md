@@ -96,6 +96,26 @@ the corpus. Natural next steps would be embeddings for semantic retrieval
 and an LLM that phrases answers from the retrieved chunks while keeping
 the same citations and refusal rule.
 
+## Analyser Evaluation (measured, not claimed)
+
+`ai-service/evaluate_analyzer.py` checks the Python analyser on 16
+labelled student score profiles: is the first roadmap topic
+(`roadmap[0]`) the student's weakest topic? The analyser reads quiz
+scores only — it does not read free-text doubts, and it is not a
+TF-IDF/embedding model (TF-IDF is the separate notes assistant above).
+
+```bash
+cd ai-service
+python3 evaluate_analyzer.py          # per-example pass/fail + accuracy
+python3 -m unittest test_evaluate_analyzer -v
+```
+
+Measured result: **8/16 = 50.0%** top-topic accuracy. The roadmap lists
+weak topics in input (curriculum) order, not sorted by weakness, so when
+two topics are weak the earlier-taught one comes first even if the later
+one is weaker. Sorting the roadmap by percentage is the next fix; the
+examples must not be edited to inflate this number.
+
 ## Technology Stack
 
 - **Frontend:** React.js
