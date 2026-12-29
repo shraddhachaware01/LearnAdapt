@@ -120,8 +120,8 @@ def main():
               f"predicted={r['predicted_topic']!r}  doubt: {r['doubt']}")
     print(f"\nTop-topic accuracy: {report['passed']}/{report['total']} "
           f"= {report['accuracy']:.1%}")
-    print("Note: roadmap[0] is the first weak topic in input order; "
-          "it is not sorted by weakness.")
+    print("Note: roadmap is sorted weakest-first; equal scores keep "
+          "curriculum/input order.")
 
 
 if __name__ == "__main__":

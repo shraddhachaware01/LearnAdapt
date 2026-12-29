@@ -107,14 +107,40 @@ TF-IDF/embedding model (TF-IDF is the separate notes assistant above).
 ```bash
 cd ai-service
 python3 evaluate_analyzer.py          # per-example pass/fail + accuracy
-python3 -m unittest test_evaluate_analyzer -v
+python3 -m unittest test_evaluate_analyzer test_analyzer_roadmap -v
 ```
 
-Measured result: **8/16 = 50.0%** top-topic accuracy. The roadmap lists
-weak topics in input (curriculum) order, not sorted by weakness, so when
-two topics are weak the earlier-taught one comes first even if the later
-one is weaker. Sorting the roadmap by percentage is the next fix; the
-examples must not be edited to inflate this number.
+Measured result, same 16 profiles before and after the fix:
+
+| Roadmap ordering | Top-topic accuracy |
+| --- | --- |
+| Before: weak topics in input (curriculum) order | **8/16 = 50.0%** |
+| After: weakest topic first | **16/16 = 100.0%** |
+
+The roadmap is now sorted by exact score (`correct / total`), weakest
+first. Equal scores keep curriculum/input order, so two equally weak
+topics are still taught in the order they were assessed. Strong topics
+(80%+) stay off the roadmap; developing topics (50-79%) follow weak
+topics, also weakest-first.
+
+Honest limits: 16 hand-written profiles are a small, synthetic check,
+not real student data, and 16/16 on them does not prove the roadmap is
+pedagogically perfect — for example, the Python roadmap does not model
+prerequisite order between topics, and the analyser still only reads
+quiz scores, never the student's doubt text. The examples were not
+edited to inflate the number; only the ordering changed. Classmate
+testing with real students has not been done yet.
+
+## Deployment status (honest)
+
+The previously linked Vercel URL
+(`learnadapt-shraddhas-projects.vercel.app`) returned
+`404 DEPLOYMENT_NOT_FOUND` when checked on 2026-12-27, so the live app
+is **not** currently verified: login, quiz, dashboard and the notes
+assistant have not been live-tested end to end. The app has three parts
+that must all be deployed and wired together — the React/Vite frontend,
+the Node/Express backend (MongoDB Atlas + JWT), and the Python/FastAPI
+AI service — see the redeploy plan before sharing a live link.
 
 ## Technology Stack
 

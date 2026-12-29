@@ -5,6 +5,10 @@ def analyze_performance(concept_scores):
     developing_concepts = []
 
     analysis = {}
+    curriculum_order = {
+        concept: index
+        for index, concept in enumerate(concept_scores)
+    }
 
     for concept, scores in concept_scores.items():
         correct = scores["correct"]
@@ -34,7 +38,24 @@ def analyze_performance(concept_scores):
             "level": level
         }
 
-    roadmap = weak_concepts + developing_concepts
+    def by_weakness(concept):
+        """Weakest (lowest exact score) first.
+
+        Ties keep curriculum/input order, so two equally weak topics are
+        still taught in the order they were assessed.
+        """
+        result = analysis[concept]
+        return (
+            result["correct"] / result["total"],
+            curriculum_order[concept],
+        )
+
+    weak_concepts.sort(key=by_weakness)
+    developing_concepts.sort(key=by_weakness)
+    roadmap = sorted(
+        weak_concepts + developing_concepts,
+        key=by_weakness,
+    )
 
     return {
         "concept_analysis": analysis,
