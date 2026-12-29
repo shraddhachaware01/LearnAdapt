@@ -141,6 +141,10 @@ assistant have not been live-tested end to end. The app has three parts
 that must all be deployed and wired together — the React/Vite frontend,
 the Node/Express backend (MongoDB Atlas + JWT), and the Python/FastAPI
 AI service — see the redeploy plan before sharing a live link.
+A `vercel.json` SPA rewrite was added on 2026-12-29 so direct routes
+like `/login` do not 404 on refresh once deployed; the app itself is
+still **not deployed** and the old URL above still returns 404 until
+the redeploy is done and re-checked.
 
 ## Technology Stack
 
