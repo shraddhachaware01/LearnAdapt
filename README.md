@@ -4,6 +4,12 @@ LearnAdapt AI is an AI-based adaptive learning platform designed to help student
 
 The project initially focuses on **JavaScript learning**, helping students understand their current knowledge level through a diagnostic quiz and receive a roadmap based on their performance.
 
+## Live Demo
+
+**Try it live:** https://learn-adapt-nine.vercel.app
+
+Register, take the diagnostic quiz, and see your weakest-first roadmap on the dashboard. The frontend (Vercel), backend and AI service (Render free tier) are all deployed; free-tier services sleep when idle, so the first request after a pause can be slow — that is expected, not a bug.
+
 ## Problem Statement
 
 Students learn at different speeds and have different levels of understanding. Traditional learning approaches often provide the same content to everyone, making it difficult for students to identify their knowledge gaps and decide what to study next.
@@ -19,8 +25,8 @@ LearnAdapt AI aims to address this problem through concept-wise performance anal
 - **Personalized Learning Roadmap:** Receive an ordered list of concepts to review based on your performance and prerequisite relationships.
 - **Progress Visualization:** View concept-level scores using progress bars.
 - **Retake Quiz:** Attempt the quiz again to reassess your knowledge.
-- **AI Tutor:** Chat with a Gemini-backed tutor (via the Python AI service), with saved conversation history.
-- **Course Notes Assistant (RAG):** Ask doubts and get answers quoted from the JavaScript course notes, with citations — or an honest "not in your notes" when they do not cover the question. See below.
+- **AI Tutor:** Chat with a Gemini-backed tutor (via the Python AI service), with saved conversation history. (Backend/service implemented; see the live-test gap below — the assistant UI is not currently reachable in the deployed frontend.)
+- **Course Notes Assistant (RAG):** Ask doubts and get answers quoted from the JavaScript course notes, with citations — or an honest "not in your notes" when they do not cover the question. See below. (Backend implemented and unit-tested; live UI not currently reachable — see Known Limits.)
 
 ## How It Works
 
@@ -131,20 +137,49 @@ quiz scores, never the student's doubt text. The examples were not
 edited to inflate the number; only the ordering changed. Classmate
 testing with real students has not been done yet.
 
-## Deployment status (honest)
+## Deployment & Live Test Results (2026-12-29)
 
-The previously linked Vercel URL
-(`learnadapt-shraddhas-projects.vercel.app`) returned
-`404 DEPLOYMENT_NOT_FOUND` when checked on 2026-12-27, so the live app
-is **not** currently verified: login, quiz, dashboard and the notes
-assistant have not been live-tested end to end. The app has three parts
-that must all be deployed and wired together — the React/Vite frontend,
-the Node/Express backend (MongoDB Atlas + JWT), and the Python/FastAPI
-AI service — see the redeploy plan before sharing a live link.
-A `vercel.json` SPA rewrite was added on 2026-12-29 so direct routes
-like `/login` do not 404 on refresh once deployed; the app itself is
-still **not deployed** and the old URL above still returns 404 until
-the redeploy is done and re-checked.
+Live app: **https://learn-adapt-nine.vercel.app** (Vercel frontend,
+Render backend + AI service, MongoDB Atlas). An earlier Vercel address
+returned `404 DEPLOYMENT_NOT_FOUND`; it has been replaced by the link
+above. A `vercel.json` SPA rewrite means direct routes like `/login`
+load instead of 404ing on refresh. Backend and AI service health
+endpoints were verified live on 2026-12-29. Free-tier cold starts are
+expected: the first request after idle can take a while.
+
+End-to-end live test with a test account on 2026-12-29:
+
+| Flow | Result |
+| --- | --- |
+| Register | ✅ Pass |
+| Login (incl. CORS from the Vercel origin) | ✅ Pass |
+| Dashboard | ✅ Pass — roadmap weakest-first (weakest topic, 33%, listed first) |
+| Diagnostic quiz (15 questions) | ✅ Pass — 73.33%, results saved |
+| Practice / Learn / Videos / Notes library / Profile | ✅ Pass |
+| Notes / doubt assistant UI | ❌ **Not reachable in the deployed frontend** — `/notes` is a searchable notes library with no chat input, and assistant routes render blank |
+
+Honest notes from that test: quiz questions repeated in cycles, there
+is no explicit topic-selection step before the quiz, and the quiz
+result page shows the roadmap in prerequisite order while the
+dashboard shows weakest-first — making those consistent is a known
+follow-up.
+
+### Known limits / next fixes
+
+- **Notes assistant UI gap:** the grounded TF-IDF notes assistant
+  (citations + refusal) is implemented in the backend and unit-tested
+  (backend tests 8/8), but its chat UI is **not reachable in the
+  deployed frontend**, so citations/refusal behaviour is **not
+  live-verified**. Wiring the assistant UI into the deployed frontend
+  is the next fix. Do not read the feature list above as "assistant
+  live" until then.
+- **TF-IDF is keyword matching, not semantic search**, and the notes
+  assistant uses no LLM (see Course Notes Assistant section).
+- **Analyser 16/16 is synthetic:** 16 hand-written profiles, not real
+  students (analyser/evaluator tests 12/12). Classmate testing with
+  10–20 real students has **not** been done yet; results, including
+  negative ones, will be published here when it is.
+- **Free-tier hosting:** cold starts and sleep-when-idle are expected.
 
 ## Technology Stack
 
