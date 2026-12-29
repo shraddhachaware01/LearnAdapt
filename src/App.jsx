@@ -8,7 +8,7 @@ import NoteDetail from './pages/notes/NoteDetail.jsx';
 import NotesPage from './pages/notes/NotesPage.jsx';
 
 import { useEffect, useState } from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 
 import Home from './pages/Home.jsx';
 import Quiz from './Quiz.jsx';
@@ -260,6 +260,11 @@ function App() {
           <Route path="/learn/practice" element={<Practice />} />
 
           <Route path="/notes" element={<NotesPage />} />
+
+          <Route
+            path="/assistant"
+            element={<Navigate to="/notes#notes-assistant" replace />}
+          />
 
           <Route path="/notes/:topicId" element={<NoteDetail />} />
 

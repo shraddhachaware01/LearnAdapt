@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import DashboardLayout from '../../components/dashboard/DashboardLayout';
+import NotesAssistant from './NotesAssistant.jsx';
 import './NotesPage.css';
 
 const topics = [
@@ -89,6 +90,13 @@ const categories = [
 ];
 
 function NotesPage() {
+  useEffect(() => {
+    if (window.location.hash === '#notes-assistant') {
+      document
+        .getElementById('notes-assistant')
+        ?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, []);
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState('All Topics');
   const [completedTopics, setCompletedTopics] = useState(() => {
@@ -148,6 +156,8 @@ const progressPercentage = Math.round(
           </div>
         </section>
             
+
+      <NotesAssistant />
 
       {/* Learning Progress */}
       <section className="notes-progress">

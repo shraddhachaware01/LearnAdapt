@@ -11,6 +11,7 @@ const navigationItems = [
   { label: 'Learning Roadmap', path: '/dashboard#roadmap', icon: '⌁' },
   { label: 'Videos', path: '/videos', icon: '▷', end: true },
   { label: 'My Notes', path: '/notes', icon: '✎', end: true },
+  { label: 'Notes Assistant', path: '/notes#notes-assistant', icon: '💬' },
   { label: 'Practice', path: '/learn/practice', icon: '✏', end: true },
   { label: 'My Progress', path: '/dashboard#progress' },
 ];
