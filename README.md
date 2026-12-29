@@ -156,7 +156,7 @@ End-to-end live test with a test account on 2026-12-29:
 | Dashboard | ✅ Pass — roadmap weakest-first (weakest topic, 33%, listed first) |
 | Diagnostic quiz (15 questions) | ✅ Pass — 73.33%, results saved |
 | Practice / Learn / Videos / Notes library / Profile | ✅ Pass |
-| Notes / doubt assistant UI | ❌ **Was not reachable in that test** — `/notes` was a searchable notes library with no chat input. Fixed afterwards (2026-12-29): Notes Assistant panel added to `/notes`, sidebar link, and `/assistant` route; live ask with citations/refusal still to be re-verified in a browser |
+| Notes Assistant UI | ✅ **Live-verified 2026-12-29** at https://learn-adapt-nine.vercel.app/notes — panel visible with honest TF-IDF label; sidebar link and `/assistant` redirect pass. Grounded question "What are the three states of a promise?" answered extractively with citation [1] Promise States (score 0.59). Out-of-scope "What is the capital of France?" correctly refused ("Not covered in your notes") with no citations |
 
 Honest notes from that test: quiz questions repeated in cycles, there
 is no explicit topic-selection step before the quiz, and the quiz
@@ -166,14 +166,6 @@ follow-up.
 
 ### Known limits / next fixes
 
-- **Notes assistant live re-check pending:** the grounded TF-IDF
-  notes assistant (citations + refusal) is implemented in the backend
-  and unit-tested (backend tests 8/8), and its UI is now wired into
-  the Notes page (`/notes#notes-assistant`, `/assistant` redirects
-  there, sidebar link added; 2026-12-29). A browser live ask —
-  grounded answer with citations plus an out-of-notes refusal — is
-  still to be re-verified after deploy, so do not read this as
-  "assistant live-verified" until that check is recorded here.
 - **TF-IDF is keyword matching, not semantic search**, and the notes
   assistant uses no LLM (see Course Notes Assistant section).
 - **Analyser 16/16 is synthetic:** 16 hand-written profiles, not real
