@@ -25,8 +25,8 @@ LearnAdapt AI aims to address this problem through concept-wise performance anal
 - **Personalized Learning Roadmap:** Receive an ordered list of concepts to review based on your performance and prerequisite relationships.
 - **Progress Visualization:** View concept-level scores using progress bars.
 - **Retake Quiz:** Attempt the quiz again to reassess your knowledge.
-- **AI Tutor:** Chat with a Gemini-backed tutor (via the Python AI service), with saved conversation history. (Backend/service implemented; see the live-test gap below — the assistant UI is not currently reachable in the deployed frontend.)
-- **Course Notes Assistant (RAG):** Ask doubts and get answers quoted from the JavaScript course notes, with citations — or an honest "not in your notes" when they do not cover the question. See below. (Backend implemented and unit-tested; live UI not currently reachable — see Known Limits.)
+- **AI Tutor:** Chat with a Gemini-backed tutor (via the Python AI service), with saved conversation history, at `/ai-tutor`.
+- **Course Notes Assistant (RAG):** Ask doubts from the Notes page panel (`/notes#notes-assistant`, also `/assistant`) or the AI Tutor "Course Notes (RAG)" mode, and get answers quoted from the JavaScript course notes, with citations — or an honest "not in your notes" when they do not cover the question. See below.
 
 ## How It Works
 
@@ -156,7 +156,7 @@ End-to-end live test with a test account on 2026-12-29:
 | Dashboard | ✅ Pass — roadmap weakest-first (weakest topic, 33%, listed first) |
 | Diagnostic quiz (15 questions) | ✅ Pass — 73.33%, results saved |
 | Practice / Learn / Videos / Notes library / Profile | ✅ Pass |
-| Notes / doubt assistant UI | ❌ **Not reachable in the deployed frontend** — `/notes` is a searchable notes library with no chat input, and assistant routes render blank |
+| Notes / doubt assistant UI | ❌ **Was not reachable in that test** — `/notes` was a searchable notes library with no chat input. Fixed afterwards (2026-12-29): Notes Assistant panel added to `/notes`, sidebar link, and `/assistant` route; live ask with citations/refusal still to be re-verified in a browser |
 
 Honest notes from that test: quiz questions repeated in cycles, there
 is no explicit topic-selection step before the quiz, and the quiz
@@ -166,13 +166,14 @@ follow-up.
 
 ### Known limits / next fixes
 
-- **Notes assistant UI gap:** the grounded TF-IDF notes assistant
-  (citations + refusal) is implemented in the backend and unit-tested
-  (backend tests 8/8), but its chat UI is **not reachable in the
-  deployed frontend**, so citations/refusal behaviour is **not
-  live-verified**. Wiring the assistant UI into the deployed frontend
-  is the next fix. Do not read the feature list above as "assistant
-  live" until then.
+- **Notes assistant live re-check pending:** the grounded TF-IDF
+  notes assistant (citations + refusal) is implemented in the backend
+  and unit-tested (backend tests 8/8), and its UI is now wired into
+  the Notes page (`/notes#notes-assistant`, `/assistant` redirects
+  there, sidebar link added; 2026-12-29). A browser live ask —
+  grounded answer with citations plus an out-of-notes refusal — is
+  still to be re-verified after deploy, so do not read this as
+  "assistant live-verified" until that check is recorded here.
 - **TF-IDF is keyword matching, not semantic search**, and the notes
   assistant uses no LLM (see Course Notes Assistant section).
 - **Analyser 16/16 is synthetic:** 16 hand-written profiles, not real
