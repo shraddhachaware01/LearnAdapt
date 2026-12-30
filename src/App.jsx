@@ -114,32 +114,21 @@ function formatQuizResult(latestResult) {
   };
 }
 
+function NotFound() {
+  return (
+    <main style={{ textAlign: 'center', padding: '64px 20px' }}>
+      <h1>404 — Page not found</h1>
+      <p>That page does not exist in LearnAdapt AI.</p>
+      <p>
+        <a href="/">Go to home</a> · <a href="/dashboard">Go to dashboard</a>
+      </p>
+    </main>
+  );
+}
+
 function App() {
   const [quizResults, setQuizResults] = useState(null);
   const [quizHistory, setQuizHistory] = useState([]);
-
-  const [backendMessage, setBackendMessage] = useState(
-    'Checking backend connection...'
-  );
-
-  // Check backend connection
-  useEffect(() => {
-    fetch(`${API_BASE_URL}/api/health`)
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error('Backend request failed');
-        }
-
-        return response.json();
-      })
-      .then((data) => {
-        setBackendMessage(data.message);
-      })
-      .catch((error) => {
-        console.error('Backend connection error:', error);
-        setBackendMessage('Could not connect to backend.');
-      });
-  }, []);
 
   // Fetch saved quiz results from MongoDB
   useEffect(() => {
@@ -219,17 +208,6 @@ function App() {
 
   return (
     <>
-      <p
-        style={{
-          textAlign: 'center',
-          padding: '10px',
-          color: '#4f46e5',
-          fontWeight: 'bold',
-        }}
-      >
-        Backend Status: {backendMessage}
-      </p>
-
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<Home />} />
@@ -289,6 +267,7 @@ function App() {
     </ProtectedRoute>
   }
 />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>
     </>

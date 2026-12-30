@@ -1,7 +1,16 @@
-
 import './DashboardHeader.css';
 
 function DashboardHeader() {
+  let name = 'Student';
+  try {
+    const user = JSON.parse(localStorage.getItem('user')) || {};
+    if (user.name) name = user.name;
+  } catch {
+    // Keep the fallback greeting if stored user data is unreadable.
+  }
+  const firstName = name.split(' ')[0];
+  const initial = firstName.charAt(0).toUpperCase() || 'S';
+
   return (
     <header className="dashboard-welcome">
       <div className="welcome-content">
@@ -10,7 +19,7 @@ function DashboardHeader() {
         </span>
 
         <h1>
-          Welcome back, Student! <span>👋</span>
+          Welcome back, {firstName}! <span>👋</span>
         </h1>
 
         <p>
@@ -21,11 +30,11 @@ function DashboardHeader() {
 
       <div className="welcome-profile">
         <div className="profile-avatar">
-          S
+          {initial}
         </div>
 
         <div className="profile-details">
-          <strong>Student</strong>
+          <strong>{name}</strong>
           <span>Learning Enthusiast</span>
         </div>
       </div>
