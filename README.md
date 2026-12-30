@@ -179,6 +179,21 @@ result page shows the roadmap in prerequisite order while the
 dashboard shows weakest-first — making those consistent is a known
 follow-up.
 
+### Notes Assistant evaluation (frozen set, results pending)
+
+50 questions were frozen on 2026-12-30 before any tuning
+(`backend/eval/notes-assistant-questions.json`: 30 direct notes
+questions, 10 reworded, 10 off-topic that must be refused). Run:
+
+```bash
+cd backend
+node eval/evaluate-notes-assistant.js
+```
+
+It reports right-section-first, wrong refusals, wrong answers,
+correct refusals and false answers. Results will be published here
+from a real run; the set must not be edited to inflate them.
+
 ### API security (2026-12-30)
 
 - `/api/analyze-performance` now requires login (401 unauthenticated),
