@@ -114,6 +114,7 @@ TF-IDF/embedding model (TF-IDF is the separate notes assistant above).
 cd ai-service
 python3 evaluate_analyzer.py          # per-example pass/fail + accuracy
 python3 -m unittest test_evaluate_analyzer test_analyzer_roadmap -v
+python3 -m unittest test_analyzer_edges -v   # boundary/edge cases
 ```
 
 Measured result, same 16 profiles before and after the fix:
