@@ -130,7 +130,8 @@ topics are still taught in the order they were assessed. Strong topics
 (80%+) stay off the roadmap; developing topics (50-79%) follow weak
 topics, also weakest-first.
 
-Honest limits: 16 hand-written profiles are a small, synthetic check,
+Honest limits: 16/16 is an ordering check (weakest topic first) on
+synthetic profiles, not a measure of learning or accuracy. 16 hand-written profiles are a small, synthetic check,
 not real student data, and 16/16 on them does not prove the roadmap is
 pedagogically perfect — for example, the Python roadmap does not model
 prerequisite order between topics, and the analyser still only reads
@@ -155,11 +156,23 @@ End-to-end live test with a test account on 2026-12-29:
 | Register | ✅ Pass |
 | Login (incl. CORS from the Vercel origin) | ✅ Pass |
 | Dashboard | ✅ Pass — roadmap weakest-first (weakest topic, 33%, listed first) |
-| Diagnostic quiz (15 questions) | ✅ Pass — 73.33%, results saved |
+| Diagnostic quiz (15 questions) | ✅ Pass — results saved (the 73.33% that day came from always picking option A; see quiz-validity fix below) |
 | Practice / Learn / Videos / Notes library / Profile | ✅ Pass |
 | Notes Assistant UI | ✅ **Live-verified 2026-12-29** at https://learn-adapt-nine.vercel.app/notes — panel visible with honest TF-IDF label; sidebar link and `/assistant` redirect pass. Grounded question "What are the three states of a promise?" answered extractively with citation [1] Promise States (score 0.59). Out-of-scope "What is the capital of France?" correctly refused ("Not covered in your notes") with no citations |
 
-Honest notes from that test: quiz questions repeated in cycles, there
+Quiz-validity fix (2026-12-30): a review found the correct answer was
+option A in 11 of 15 questions (never D) with options never shuffled,
+so always picking A scored 73.33% without knowing anything, and one
+question was duplicated. Options are now shuffled once per attempt
+(stable during the attempt, reshuffled on retake), the duplicate was
+replaced with a distinct `.finally()` question, and guard tests
+(`npm test`) check there are no duplicate questions, shuffling
+preserves every option and the correct answer, and an always-A
+simulation over 2,000 seeded shuffles averages near 25%. Scores from
+before this fix are not comparable with scores after it. Growing the
+question bank (more questions per concept) is still a follow-up.
+
+Honest notes from that test: there
 is no explicit topic-selection step before the quiz, and the quiz
 result page shows the roadmap in prerequisite order while the
 dashboard shows weakest-first — making those consistent is a known

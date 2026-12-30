@@ -1,4 +1,3 @@
-
 const questions = [
   // Promise basics
   {
@@ -72,13 +71,21 @@ const questions = [
   // then and catch
   {
     id: 7,
-    question: "Which method handles a fulfilled Promise?",
-    options: [".then()", ".catch()", ".finally()", ".reduce()"],
-    correctAnswer: ".then()",
+    question: "What does .finally() do in a Promise chain?",
+    options: [
+      "Runs its callback whether the Promise fulfills or rejects",
+      "Runs its callback only when the Promise fulfills",
+      "Cancels the Promise",
+      "Turns a rejection into a fulfillment"
+    ],
+    correctAnswer:
+      "Runs its callback whether the Promise fulfills or rejects",
+    explanation:
+      ".finally() runs cleanup code after the Promise settles, whichever way it settled. It does not receive the fulfillment value or the rejection reason.",
     concept: "then-catch",
-    difficulty: "easy",
+    difficulty: "medium",
     gapType: "conceptual",
-    skill: "then-method"
+    skill: "finally-method"
   },
   {
     id: 8,
