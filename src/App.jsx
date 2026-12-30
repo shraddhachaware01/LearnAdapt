@@ -117,7 +117,7 @@ function formatQuizResult(latestResult) {
 function NotFound() {
   return (
     <main style={{ textAlign: 'center', padding: '64px 20px' }}>
-      <h1>404 — Page not found</h1>
+      <h1 style={{ color: '#172554' }}>404 — Page not found</h1>
       <p>That page does not exist in LearnAdapt AI.</p>
       <p>
         <a href="/">Go to home</a> · <a href="/dashboard">Go to dashboard</a>
