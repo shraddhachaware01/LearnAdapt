@@ -1,5 +1,5 @@
 from datetime import datetime
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 from typing import Dict, List, Literal
 import os
@@ -15,7 +15,35 @@ if not GEMINI_API_KEY:
     raise RuntimeError("GEMINI_API_KEY is missing from .env")
 
 gemini_client = genai.Client(api_key=GEMINI_API_KEY)
+# Default verified 2026-12-30 against current Gemini model listings:
+# gemini-4-hydrogen is a real model with a free tier. Render may set
+# GEMINI_MODEL explicitly; that env value wins over this default.
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-4-hydrogen")
+
+# Shared secret lock for backend -> AI service calls. Safe rollout:
+# when AI_SERVICE_SECRET is unset, requests are allowed as before and a
+# warning is printed. To turn the lock ON, set the SAME
+# AI_SERVICE_SECRET value in Render for BOTH services and redeploy.
+AI_SERVICE_SECRET = os.getenv("AI_SERVICE_SECRET", "")
+
+if not AI_SERVICE_SECRET:
+    print(
+        "WARNING: AI_SERVICE_SECRET is not set; AI service lock is OFF "
+        "(safe-rollout mode)."
+    )
+
+
+def require_ai_service_secret(
+    x_ai_service_secret: str | None = Header(default=None),
+):
+    if not AI_SERVICE_SECRET:
+        return
+    import hmac
+
+    if not x_ai_service_secret or not hmac.compare_digest(
+        x_ai_service_secret, AI_SERVICE_SECRET
+    ):
+        raise HTTPException(status_code=401, detail="Unauthorized")
 
 from analyzer import (
     analyze_performance,
@@ -85,7 +113,7 @@ def health_check():
 
 
 # Existing Diagnostic Analysis API
-@app.post("/analyze")
+@app.post("/analyze", dependencies=[Depends(require_ai_service_secret)])
 def analyze_student(data: StudentPerformance):
     try:
         scores = {
@@ -109,7 +137,7 @@ def analyze_student(data: StudentPerformance):
 
 
 # Existing Practice Gap Analysis API
-@app.post("/analyze-practice-gaps")
+@app.post("/analyze-practice-gaps", dependencies=[Depends(require_ai_service_secret)])
 def analyze_practice_performance(data: PracticePerformance):
     try:
         practice_results = [
@@ -133,7 +161,7 @@ def analyze_practice_performance(data: PracticePerformance):
 
 
 # New Combined Diagnostic + Practice Analysis API
-@app.post("/analyze-combined-performance")
+@app.post("/analyze-combined-performance", dependencies=[Depends(require_ai_service_secret)])
 def analyze_combined_student_performance(data: CombinedPerformance):
     try:
         practice_results = [
@@ -168,7 +196,7 @@ class ChatRequest(BaseModel):
     history: List[ChatMessage] = Field(default_factory=list)
 
 
-@app.post("/chat")
+@app.post("/chat", dependencies=[Depends(require_ai_service_secret)])
 async def chat_with_tutor(request: ChatRequest):
     try:
         system_instruction = """

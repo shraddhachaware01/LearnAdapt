@@ -1,4 +1,3 @@
-
 // ============================================
 // LEARNADAPT AI - COMPLETE BACKEND SERVER
 // ============================================
@@ -18,6 +17,7 @@ const QuizResult = require('./models/QuizResult');
 const PracticeResult = require('./models/PracticeResult');
 const ChatConversation = require('./models/ChatConversation');
 const { answerQuestion, listTopics } = require('./rag');
+const { createRateLimiter } = require('./rateLimit');
 
 const app = express();
 
@@ -26,6 +26,44 @@ const PORT = process.env.PORT || 5001;
 const PYTHON_AI_URL = (
   process.env.PYTHON_AI_URL || 'http://127.0.0.1:8001'
 ).replace(/\/+$/, '');
+
+// Shared secret for backend -> AI service calls. Safe rollout: when
+// AI_SERVICE_SECRET is unset the header is simply not sent and the AI
+// service behaves as before. To turn the lock ON, set the SAME
+// AI_SERVICE_SECRET value in Render for BOTH the backend and the
+// AI service, then redeploy both.
+const AI_SERVICE_SECRET = process.env.AI_SERVICE_SECRET || '';
+
+function aiServiceHeaders() {
+  const headers = { 'Content-Type': 'application/json' };
+  if (AI_SERVICE_SECRET) {
+    headers['x-ai-service-secret'] = AI_SERVICE_SECRET;
+  }
+  return headers;
+}
+
+if (!AI_SERVICE_SECRET) {
+  console.warn(
+    'AI_SERVICE_SECRET is not set: AI service lock is OFF (safe-rollout mode).'
+  );
+}
+
+// Rate limits (in-memory, per instance; see backend/rateLimit.js).
+const registerLimiter = createRateLimiter({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  message: 'Too many registration attempts. Please try again later.',
+});
+const chatLimiter = createRateLimiter({
+  windowMs: 60 * 60 * 1000,
+  max: 30,
+  message: 'Too many AI Tutor messages. Please try again later.',
+});
+const ragLimiter = createRateLimiter({
+  windowMs: 60 * 60 * 1000,
+  max: 60,
+  message: 'Too many notes questions. Please try again later.',
+});
 
 // ============================================
 // CORS CONFIGURATION
@@ -128,7 +166,7 @@ app.get('/api/health', (req, res) => {
 // STUDENT REGISTRATION
 // ============================================
 
-app.post('/api/auth/register', async (req, res) => {
+app.post('/api/auth/register', registerLimiter, async (req, res) => {
   try {
     const { name, email, password } = req.body;
 
@@ -182,7 +220,6 @@ app.post('/api/auth/register', async (req, res) => {
     return res.status(500).json({
       success: false,
       message: 'Registration failed.',
-      error: error.message,
     });
   }
 });
@@ -293,7 +330,6 @@ app.post(
       return res.status(400).json({
         success: false,
         message: 'Could not save quiz result.',
-        error: error.message,
       });
     }
   }
@@ -323,7 +359,6 @@ app.get(
       return res.status(500).json({
         success: false,
         message: 'Could not retrieve quiz results.',
-        error: error.message,
       });
     }
   }
@@ -434,7 +469,6 @@ app.post(
       return res.status(500).json({
         success: false,
         message: 'Could not save practice result.',
-        error: error.message,
       });
     }
   }
@@ -464,7 +498,6 @@ app.get(
       return res.status(500).json({
         success: false,
         message: 'Could not retrieve practice results.',
-        error: error.message,
       });
     }
   }
@@ -476,15 +509,14 @@ app.get(
 
 app.post(
   '/api/analyze-performance',
+  authenticateToken,
   async (req, res) => {
     try {
       const response = await fetch(
         `${PYTHON_AI_URL}/analyze`,
         {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
+          headers: aiServiceHeaders(),
           body: JSON.stringify(req.body),
         }
       );
@@ -508,7 +540,6 @@ app.post(
         return res.status(response.status).json({
           success: false,
           message: 'Python AI analysis failed.',
-          error: result.detail || result.message || result,
         });
       }
 
@@ -519,7 +550,6 @@ app.post(
       return res.status(503).json({
         success: false,
         message: 'Python AI service is unavailable.',
-        error: error.message,
       });
     }
   }
@@ -545,7 +575,7 @@ app.get('/api/rag-topics', authenticateToken, (req, res) => {
   });
 });
 
-app.post('/api/rag-chat', authenticateToken, (req, res) => {
+app.post('/api/rag-chat', authenticateToken, ragLimiter, (req, res) => {
   const question =
     typeof req.body?.question === 'string'
       ? req.body.question
@@ -584,6 +614,7 @@ app.post('/api/rag-chat', authenticateToken, (req, res) => {
 app.post(
   '/api/ai-chat',
   authenticateToken,
+  chatLimiter,
   async (req, res) => {
     try {
       const { message, conversationId } = req.body;
@@ -646,9 +677,7 @@ app.post(
         `${PYTHON_AI_URL}/chat`,
         {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
+          headers: aiServiceHeaders(),
           body: JSON.stringify({
             message: userMessage,
             history: history.slice(-12),
@@ -676,10 +705,7 @@ app.post(
 
         return res.status(pythonResponse.status).json({
           success: false,
-          message:
-            result.detail ||
-            result.message ||
-            'AI Tutor could not generate a response.',
+          message: 'AI Tutor could not generate a response.',
         });
       }
 
@@ -907,7 +933,6 @@ app.patch(
       return res.status(500).json({
         success: false,
         message: 'Could not save AI analysis.',
-        error: error.message,
       });
     }
   }
@@ -1032,9 +1057,7 @@ app.post('/api/analyze-practice-gaps', authenticateToken, async (req, res) => {
 
     const pythonResponse = await fetch(pythonUrl, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers: aiServiceHeaders(),
       body: JSON.stringify({
         diagnostic_result: formattedDiagnostic,
         practice_results: formattedResults,
@@ -1064,10 +1087,7 @@ console.log("PYTHON RESPONSE:", responseText);
 
       return res.status(pythonResponse.status).json({
         success: false,
-        message:
-          result.detail ||
-          result.message ||
-          'Combined AI analysis failed.',
+        message: 'Combined AI analysis failed.',
       });
     }
 
@@ -1083,7 +1103,6 @@ console.log("PYTHON RESPONSE:", responseText);
     return res.status(500).json({
       success: false,
       message: 'Combined Smart Gap Detector failed.',
-      error: error.message,
     });
   }
 });

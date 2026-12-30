@@ -179,6 +179,26 @@ result page shows the roadmap in prerequisite order while the
 dashboard shows weakest-first — making those consistent is a known
 follow-up.
 
+### API security (2026-12-30)
+
+- `/api/analyze-performance` now requires login (401 unauthenticated),
+  like the other student endpoints.
+- Rate limits (in-memory, per instance, reset on restart): register
+  10/hour/IP, AI Tutor chat 30/hour/user, notes assistant
+  60/hour/user — 429 with `Retry-After` after the limit.
+- Backend no longer sends raw internal error text to clients.
+- AI service shared-secret lock, safe rollout: backend sends
+  `x-ai-service-secret` only when `AI_SERVICE_SECRET` is set, and the
+  AI service enforces it only when its own `AI_SERVICE_SECRET` is set
+  (otherwise both behave as before and log a warning). **To turn the
+  lock ON:** set the same `AI_SERVICE_SECRET` value in Render for both
+  the backend and AI service, then redeploy both. Until then the AI
+  service URL must not be published.
+- AI Tutor model: default `gemini-4-hydrogen` was checked against
+  current Gemini model listings on 2026-12-30 and is a real model with
+  a free tier; a `GEMINI_MODEL` value set in Render overrides it and
+  should be checked there. Live Tutor reply still to re-verify.
+
 ### Known limits / next fixes
 
 - **TF-IDF is keyword matching, not semantic search**, and the notes
