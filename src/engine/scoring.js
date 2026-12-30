@@ -1,4 +1,3 @@
-
 function checkAnswer(question, userAnswer) {
   return question.correctAnswer === userAnswer;
 }
@@ -13,14 +12,6 @@ function getLevel(percent) {
   if (percent < 80) return 'medium';
   return 'strong';
 }
-
-const prerequisites = {
-  'promise-basics': [],
-  'promise-states': ['promise-basics'],
-  'then-catch': ['promise-states'],
-  'async-await': ['then-catch'],
-  'error-handling': ['then-catch'],
-};
 
 function calculateScores(questions, userAnswers) {
   const scores = {};
@@ -58,85 +49,25 @@ function getWeakConcepts(scores) {
   return weakConcepts;
 }
 
+// ONE roadmap rule everywhere (quiz result, dashboard, Python
+// analyser): weakest topic first, by exact score; equal scores keep
+// assessment order; strong topics (80%+) stay off the roadmap.
+// Prerequisite order is shown as learning guidance in the notes, not
+// used to reorder the roadmap — previously the quiz page and the
+// dashboard could disagree.
 function generateRoadmap(scores) {
-  const roadmap = [];
-  const addedConcepts = new Set();
-  const visiting = new Set();
-
-  // Preserve the assessment's concept order.
-  const concepts = Object.keys(scores);
-
-  function addConcept(concept) {
-    if (addedConcepts.has(concept)) return;
-
-    // Prevent infinite recursion if prerequisites ever form a cycle.
-    if (visiting.has(concept)) return;
-
-    visiting.add(concept);
-
-    // Prerequisites must be considered before their dependent concept.
-    for (const required of prerequisites[concept] || []) {
-      const prerequisiteScore = scores[required];
-
-      if (!prerequisiteScore) {
-        // The prerequisite has not been assessed yet.
-        addConcept(required);
-      } else {
-        const prerequisiteLevel = getLevel(
-          getPercentage(
-            prerequisiteScore.correct,
-            prerequisiteScore.total
-          )
-        );
-
-        // Include a prerequisite if it still needs practice.
-        if (prerequisiteLevel !== 'strong') {
-          addConcept(required);
-        }
-      }
-    }
-
-    visiting.delete(concept);
-
-    const score = scores[concept];
-
-    // A prerequisite without a score can still be recommended.
-    if (!score) {
-      addedConcepts.add(concept);
-      roadmap.push(concept);
-      return;
-    }
-
-    const level = getLevel(
-      getPercentage(score.correct, score.total)
-    );
-
-    // Strong concepts don't need practice unless required above.
-    if (level === 'strong') return;
-
-    addedConcepts.add(concept);
-    roadmap.push(concept);
-  }
-
-  // Weak concepts get priority.
-  for (const concept of concepts) {
-    const { correct, total } = scores[concept];
-
-    if (getLevel(getPercentage(correct, total)) === 'weak') {
-      addConcept(concept);
-    }
-  }
-
-  // Medium concepts follow weak concepts.
-  for (const concept of concepts) {
-    const { correct, total } = scores[concept];
-
-    if (getLevel(getPercentage(correct, total)) === 'medium') {
-      addConcept(concept);
-    }
-  }
-
-  return roadmap;
+  return Object.keys(scores)
+    .map((concept, index) => ({
+      concept,
+      index,
+      fraction:
+        scores[concept].total === 0
+          ? 1
+          : scores[concept].correct / scores[concept].total,
+    }))
+    .filter(({ fraction }) => fraction < 0.8)
+    .sort((a, b) => a.fraction - b.fraction || a.index - b.index)
+    .map(({ concept }) => concept);
 }
 
 export {

@@ -34,7 +34,8 @@ LearnAdapt AI aims to address this problem through concept-wise performance anal
 2. The application records answers and calculates the score.
 3. Performance is analyzed separately for each concept.
 4. Concepts are classified as strong, medium, or weak.
-5. A learning roadmap is generated using concept prerequisites.
+5. A learning roadmap is generated weakest-topic-first (one rule on
+   the quiz page, dashboard and Python analyser).
 6. The student can retake the quiz to reassess their understanding.
 
 ## Course Notes Assistant (Grounded RAG)
@@ -173,11 +174,10 @@ before this fix are not comparable with scores after it. Later the same day the 
 the diagnostic draws 3 per concept at random, so a retake can show
 different questions. Guard tests cover bank/draw counts.
 
-Honest notes from that test: there
-is no explicit topic-selection step before the quiz, and the quiz
-result page shows the roadmap in prerequisite order while the
-dashboard shows weakest-first — making those consistent is a known
-follow-up.
+Honest notes from that test: there is no explicit topic-selection
+step before the quiz. The quiz result page and dashboard roadmap
+order were made consistent (weakest-first everywhere) on 2026-12-30,
+and the rule-based analyser is no longer labelled "AI Powered".
 
 ### Notes Assistant evaluation (frozen set, results pending)
 
@@ -272,27 +272,28 @@ Install Node.js and npm before running the project.
 
 ```text
 LearnAdapt/
-├── public/
-├── src/
-│   ├── engine/
-│   │   ├── question.js
-│   │   └── scoring.js
-│   ├── Quiz.jsx
-│   └── ...
-├── index.html
-├── package.json
+├── src/                  React frontend (Vite)
+│   ├── engine/           question bank, scoring, shuffle/draw + tests
+│   ├── pages/            Home, Learn, Practice, Notes, Videos, AI Tutor
+│   ├── components/       dashboard components
+│   ├── Quiz.jsx          diagnostic quiz
+│   └── Dashboard.jsx
+├── backend/              Node/Express API, MongoDB, TF-IDF notes RAG
+│   ├── eval/             frozen Notes Assistant evaluation set + script
+│   └── test/             Node test-runner tests
+├── ai-service/           Python FastAPI analyser + Gemini tutor
+├── vercel.json           SPA rewrite for direct routes
 └── README.md
 ```
 
 ## Future Enhancements
 
-- User authentication and learner profiles
-- Backend API and database integration
-- Personalized learning resources and video recommendations
-- A second assessment to measure improvement
-- Before-and-after performance comparison
-- Python-based AI/ML service for learner analysis and recommendations
-- Student dashboard and learning progress tracking
+- Classmate study with 10–20 real students, honest results published
+- Notes Assistant evaluation results, then embeddings compared on the
+  same frozen set
+- Server-side quiz scoring (answers currently ship to the browser)
+- Screenshots and a short demo video in this README
+- Before-and-after assessment to measure improvement
 
 ## Project Goal
 

@@ -560,8 +560,9 @@ function Quiz({ onQuizComplete }) {
             <h2>Your personalized roadmap</h2>
 
             <p className="quiz-description">
-              Start with concepts that need improvement, following their
-              prerequisites.
+              Weakest topic first — the same order your dashboard shows.
+              Topics build on earlier ones, so use the notes order as
+              guidance while you practice.
             </p>
 
             {roadmap.length > 0 ? (

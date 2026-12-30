@@ -35,10 +35,10 @@ function AIInsights({
       <div className="ai-insights-heading">
         <div>
           <span className="ai-insights-eyebrow">PERSONALIZED ANALYSIS</span>
-          <h2>AI Learning Insights</h2>
+          <h2>Learning Insights</h2>
           <p>Understand your performance and discover what to learn next.</p>
         </div>
-        <span className="ai-insights-badge">✧ AI Powered</span>
+        <span className="ai-insights-badge">Rule-based analysis</span>
       </div>
 
       <div className="ai-insights-grid">
