@@ -169,8 +169,9 @@ replaced with a distinct `.finally()` question, and guard tests
 (`npm test`) check there are no duplicate questions, shuffling
 preserves every option and the correct answer, and an always-A
 simulation over 2,000 seeded shuffles averages near 25%. Scores from
-before this fix are not comparable with scores after it. Growing the
-question bank (more questions per concept) is still a follow-up.
+before this fix are not comparable with scores after it. Later the same day the bank grew to 6 questions per concept (30 total);
+the diagnostic draws 3 per concept at random, so a retake can show
+different questions. Guard tests cover bank/draw counts.
 
 Honest notes from that test: there
 is no explicit topic-selection step before the quiz, and the quiz

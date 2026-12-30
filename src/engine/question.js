@@ -185,7 +185,174 @@ const questions = [
     difficulty: "medium",
     gapType: "application",
     skill: "promise-error-handling"
+  }  ,
+  // --- Question bank expansion (2026-12-30): 6 per concept, quiz draws 3 ---
+  {
+    id: 16,
+    question: "Which call creates a Promise that is already fulfilled with a value?",
+    options: ["Promise.resolve(value)", "Promise.pending(value)", "Promise.done(value)", "Promise.finish(value)"],
+    correctAnswer: "Promise.resolve(value)",
+    explanation: "Promise.resolve(value) returns a Promise already fulfilled with that value.",
+    concept: "promise-basics",
+    difficulty: "medium",
+    gapType: "conceptual",
+    skill: "promise-resolve"
+  },
+  {
+    id: 17,
+    question: "Which two functions does the Promise executor receive?",
+    options: ["resolve and reject", "then and catch", "start and stop", "open and close"],
+    correctAnswer: "resolve and reject",
+    explanation: "new Promise((resolve, reject) => { ... }) — call resolve for success, reject for failure.",
+    concept: "promise-basics",
+    difficulty: "medium",
+    gapType: "conceptual",
+    skill: "promise-executor"
+  },
+  {
+    id: 18,
+    question: "When is the Promise executor function called?",
+    options: ["Immediately, when the Promise is created", "Only after .then() is attached", "After a one-second delay", "When the page reloads"],
+    correctAnswer: "Immediately, when the Promise is created",
+    explanation: "The executor runs synchronously during new Promise(...); the async work it starts may finish later.",
+    concept: "promise-basics",
+    difficulty: "medium",
+    gapType: "logical",
+    skill: "executor-timing"
+  },
+  {
+    id: 19,
+    question: "What does the fulfilled state mean?",
+    options: ["The operation completed successfully and produced a value", "The operation is still running", "The operation failed with an error", "The Promise was cancelled"],
+    correctAnswer: "The operation completed successfully and produced a value",
+    explanation: "Fulfilled means success; the produced value is passed to .then() callbacks.",
+    concept: "promise-states",
+    difficulty: "easy",
+    gapType: "conceptual",
+    skill: "fulfilled-meaning"
+  },
+  {
+    id: 20,
+    question: "What does the rejected state mean?",
+    options: ["The operation failed and produced a reason (usually an error)", "The operation finished with no value", "The Promise is waiting for .then()", "The Promise restarted"],
+    correctAnswer: "The operation failed and produced a reason (usually an error)",
+    explanation: "Rejected means failure; the reason is passed to .catch() callbacks.",
+    concept: "promise-states",
+    difficulty: "easy",
+    gapType: "conceptual",
+    skill: "rejected-meaning"
+  },
+  {
+    id: 21,
+    question: "When is a Promise called settled?",
+    options: ["When it is fulfilled or rejected", "When it is created", "When .then() is attached", "When the browser tab closes"],
+    correctAnswer: "When it is fulfilled or rejected",
+    explanation: "Settled means no longer pending: it has either fulfilled or rejected, and will not change again.",
+    concept: "promise-states",
+    difficulty: "medium",
+    gapType: "conceptual",
+    skill: "settled-meaning"
+  },
+  {
+    id: 22,
+    question: "What does .then() return?",
+    options: ["A new Promise", "The original value only", "undefined always", "An array of results"],
+    correctAnswer: "A new Promise",
+    explanation: ".then() returns a new Promise, which is what makes chaining possible.",
+    concept: "then-catch",
+    difficulty: "medium",
+    gapType: "conceptual",
+    skill: "then-returns-promise"
+  },
+  {
+    id: 23,
+    question: "In a chain, what does the next .then() receive?",
+    options: ["The value returned by the previous .then() callback", "The original Promise object", "Nothing, always undefined", "The CSS class of the page"],
+    correctAnswer: "The value returned by the previous .then() callback",
+    explanation: "Each .then() callback's return value becomes the fulfillment value for the next link in the chain.",
+    concept: "then-catch",
+    difficulty: "medium",
+    gapType: "logical",
+    skill: "then-chaining-value"
+  },
+  {
+    id: 24,
+    question: "What happens if a .then() callback throws an error?",
+    options: ["The Promise returned by .then() rejects, so a later .catch() can handle it", "The error is silently ignored", "The whole chain restarts", "The Promise becomes pending forever"],
+    correctAnswer: "The Promise returned by .then() rejects, so a later .catch() can handle it",
+    explanation: "Throwing inside .then() rejects the new Promise it returned; the next .catch() in the chain receives the error.",
+    concept: "then-catch",
+    difficulty: "medium",
+    gapType: "logical",
+    skill: "then-throw-rejects"
+  },
+  {
+    id: 25,
+    question: "If an awaited Promise rejects and nothing catches it, what does the async function return?",
+    options: ["A rejected Promise", "A fulfilled Promise with undefined", "No value at all", "A pending Promise forever"],
+    correctAnswer: "A rejected Promise",
+    explanation: "An uncaught rejection inside an async function makes the Promise it returns reject with that reason.",
+    concept: "async-await",
+    difficulty: "medium",
+    gapType: "logical",
+    skill: "await-rejection"
+  },
+  {
+    id: 26,
+    question: "How do you handle a rejected awaited Promise inside an async function?",
+    options: ["Wrap the await in try...catch", "Add a .finally() to the function name", "Use a for loop around it", "It cannot be handled"],
+    correctAnswer: "Wrap the await in try...catch",
+    explanation: "try { await promise; } catch (error) { ... } catches the rejection reason like a thrown error.",
+    concept: "async-await",
+    difficulty: "medium",
+    gapType: "application",
+    skill: "await-try-catch"
+  },
+  {
+    id: 27,
+    question: "An async function with no return statement resolves to what value?",
+    options: ["undefined", "null", "0", "An empty array"],
+    correctAnswer: "undefined",
+    explanation: "Like a normal function with no return, it produces undefined — wrapped in a fulfilled Promise.",
+    concept: "async-await",
+    difficulty: "medium",
+    gapType: "logical",
+    skill: "async-no-return"
+  },
+  {
+    id: 28,
+    question: "What does throw new Error('Something failed') do?",
+    options: ["Throws an Error object that a catch block can receive", "Prints a message and continues normally", "Creates a fulfilled Promise", "Stops the browser tab"],
+    correctAnswer: "Throws an Error object that a catch block can receive",
+    explanation: "throw raises the value immediately; execution jumps to the nearest enclosing catch.",
+    concept: "error-handling",
+    difficulty: "medium",
+    gapType: "conceptual",
+    skill: "throw-error"
+  },
+  {
+    id: 29,
+    question: "When does the finally block in try...catch...finally run?",
+    options: ["Whether the try block succeeded or threw an error", "Only when an error was thrown", "Only when there was no error", "Before the try block"],
+    correctAnswer: "Whether the try block succeeded or threw an error",
+    explanation: "finally is for cleanup: it runs after try/catch either way.",
+    concept: "error-handling",
+    difficulty: "medium",
+    gapType: "conceptual",
+    skill: "finally-block"
+  },
+  {
+    id: 30,
+    question: "What does the catch parameter contain?",
+    options: ["The value that was thrown (usually an Error)", "The line number only", "The function that threw", "Nothing, it is always empty"],
+    correctAnswer: "The value that was thrown (usually an Error)",
+    explanation: "catch (error) receives exactly what was thrown, so error.message describes the failure.",
+    concept: "error-handling",
+    difficulty: "easy",
+    gapType: "conceptual",
+    skill: "catch-parameter"
   }
+
 ];
 
 export default questions;

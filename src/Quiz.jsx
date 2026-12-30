@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import sourceQuestions from './engine/question.js';
-import { shuffleQuestionsOptions } from './engine/shuffle.js';
+import { drawDiagnosticQuestions } from './engine/shuffle.js';
 import {
   calculateScores,
   getPercentage,
@@ -25,12 +25,13 @@ const conceptNames = {
 };
 
 function Quiz({ onQuizComplete }) {
-  // Shuffle each question's options once per attempt. The shuffled
-  // questions live in state, so re-renders never reshuffle mid-attempt;
-  // retaking the quiz shuffles again. Scoring compares answer text,
-  // so the correct answer stays correct wherever it lands.
+  // Draw 3 questions per concept from the bank and shuffle each
+  // question's options, once per attempt. The drawn questions live in
+  // state, so re-renders never redraw/reshuffle mid-attempt; retaking
+  // can show different questions. Scoring compares answer text, so
+  // the correct answer stays correct wherever it lands.
   const [questions, setQuestions] = useState(() =>
-    shuffleQuestionsOptions(sourceQuestions)
+    drawDiagnosticQuestions(sourceQuestions)
   );
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState('');
@@ -288,7 +289,7 @@ function Quiz({ onQuizComplete }) {
   }, [quizFinished]);
 
   function restartQuiz() {
-    setQuestions(shuffleQuestionsOptions(sourceQuestions));
+    setQuestions(drawDiagnosticQuestions(sourceQuestions));
     savedResultRef.current = null;
     processingRef.current = false;
 

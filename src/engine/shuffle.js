@@ -41,3 +41,23 @@ export function shuffleQuestionsOptions(questions, random = Math.random) {
     shuffleQuestionOptions(question, random)
   );
 }
+
+// Draw a diagnostic set from the question bank: `perConcept` questions
+// from each concept, chosen at random, with options shuffled. Concepts
+// keep bank order; which questions appear can differ on retake.
+export function drawDiagnosticQuestions(
+  questions,
+  perConcept = 3,
+  random = Math.random
+) {
+  const byConcept = new Map();
+  for (const question of questions) {
+    if (!byConcept.has(question.concept)) byConcept.set(question.concept, []);
+    byConcept.get(question.concept).push(question);
+  }
+  const drawn = [];
+  for (const bank of byConcept.values()) {
+    drawn.push(...shuffleArray(bank, random).slice(0, perConcept));
+  }
+  return shuffleQuestionsOptions(drawn, random);
+}

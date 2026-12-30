@@ -14,6 +14,7 @@ import {
   createSeededRandom,
   shuffleQuestionOptions,
   shuffleQuestionsOptions,
+  drawDiagnosticQuestions,
 } from './shuffle.js';
 
 test('question bank has no duplicate question text', () => {
@@ -22,7 +23,7 @@ test('question bank has no duplicate question text', () => {
 });
 
 test('every question has 4 unique options including the correct answer', () => {
-  assert.equal(questions.length, 15);
+  assert.equal(questions.length, 30);
   for (const q of questions) {
     assert.equal(q.options.length, 4, `question ${q.id}`);
     assert.equal(new Set(q.options).size, 4, `question ${q.id}`);
@@ -63,14 +64,39 @@ test('always picking A averages near chance (25%) over many shuffles', () => {
   const random = createSeededRandom(20261230);
   let correct = 0;
   for (let run = 0; run < runs; run++) {
-    const shuffled = shuffleQuestionsOptions(questions, random);
+    const shuffled = drawDiagnosticQuestions(questions, 3, random);
     for (const q of shuffled) {
       if (q.options[0] === q.correctAnswer) correct++;
     }
   }
-  const fraction = correct / (runs * questions.length);
+  const fraction = correct / (runs * 15);
   assert.ok(
     fraction > 0.2 && fraction < 0.3,
     `always-A fraction ${fraction} should be near 0.25`
+  );
+});
+
+test('bank holds 6 questions per concept', () => {
+  const counts = {};
+  for (const q of questions) counts[q.concept] = (counts[q.concept] || 0) + 1;
+  assert.deepEqual(Object.values(counts).sort(), [6, 6, 6, 6, 6]);
+});
+
+test('diagnostic draw is 15 questions, 3 per concept, no repeats', () => {
+  const drawn = drawDiagnosticQuestions(questions, 3, createSeededRandom(99));
+  assert.equal(drawn.length, 15);
+  assert.equal(new Set(drawn.map((q) => q.id)).size, 15);
+  const counts = {};
+  for (const q of drawn) counts[q.concept] = (counts[q.concept] || 0) + 1;
+  assert.deepEqual(Object.values(counts).sort(), [3, 3, 3, 3, 3]);
+  for (const q of drawn) assert.ok(q.options.includes(q.correctAnswer));
+});
+
+test('retake can draw different questions', () => {
+  const a = drawDiagnosticQuestions(questions, 3, createSeededRandom(1));
+  const b = drawDiagnosticQuestions(questions, 3, createSeededRandom(2));
+  assert.notDeepEqual(
+    a.map((q) => q.id).sort((x, y) => x - y),
+    b.map((q) => q.id).sort((x, y) => x - y)
   );
 });
