@@ -19,6 +19,12 @@ const ChatConversation = require('./models/ChatConversation');
 const { answerQuestion, listTopics } = require('./rag');
 const { createRateLimiter } = require('./rateLimit');
 const { parseTrustProxy } = require('./proxyConfig');
+const {
+  drawDiagnostic,
+  toPublicQuestion,
+  checkAnswer,
+  scoreAttempt,
+} = require('./quizEngine');
 
 const app = express();
 
@@ -73,6 +79,11 @@ const chatLimiter = createRateLimiter({
   windowMs: 60 * 60 * 1000,
   max: 30,
   message: 'Too many AI Tutor messages. Please try again later.',
+});
+const quizLimiter = createRateLimiter({
+  windowMs: 60 * 60 * 1000,
+  max: 300,
+  message: 'Too many quiz requests. Please try again later.',
 });
 const ragLimiter = createRateLimiter({
   windowMs: 60 * 60 * 1000,
@@ -318,37 +329,101 @@ app.get('/api/auth/me', authenticateToken, (req, res) => {
   });
 });
 
+
 // ============================================
-// SAVE DIAGNOSTIC QUIZ RESULT
+// DIAGNOSTIC QUIZ (server-side bank + scoring)
 // ============================================
+// The question bank and correct answers live only on the server
+// (backend/quizBank.js). The browser receives questions without
+// answers, gets instant feedback per answered question, and the
+// final score is computed and saved here from submitted options —
+// a browser can no longer read answers from the bundle or claim a
+// score it did not earn.
+
+app.get('/api/quiz/diagnostic', authenticateToken, quizLimiter, (req, res) => {
+  const questions = drawDiagnostic(3).map(toPublicQuestion);
+  return res.status(200).json({
+    success: true,
+    totalQuestions: questions.length,
+    questions,
+  });
+});
 
 app.post(
-  '/api/quiz-results',
+  '/api/quiz/diagnostic/check',
   authenticateToken,
-  async (req, res) => {
-    try {
-      const quizResult = new QuizResult({
-        ...req.body,
-        userId: req.user._id,
-      });
-
-      const savedResult = await quizResult.save();
-
-      return res.status(201).json({
-        success: true,
-        message: 'Quiz result saved successfully!',
-        data: savedResult,
-      });
-    } catch (error) {
-      console.error('Save quiz result error:', error);
-
+  quizLimiter,
+  (req, res) => {
+    const { questionId, selectedAnswer } = req.body || {};
+    if (!Number.isInteger(questionId) || typeof selectedAnswer !== 'string') {
       return res.status(400).json({
         success: false,
-        message: 'Could not save quiz result.',
+        message: 'questionId and selectedAnswer are required.',
+      });
+    }
+    const feedback = checkAnswer(questionId, selectedAnswer);
+    if (!feedback) {
+      return res.status(400).json({
+        success: false,
+        message: 'Unknown question or invalid option.',
+      });
+    }
+    return res.status(200).json({ success: true, feedback });
+  }
+);
+
+app.post(
+  '/api/quiz/diagnostic/submit',
+  authenticateToken,
+  quizLimiter,
+  async (req, res) => {
+    try {
+      const scored = scoreAttempt(req.body?.answers);
+      if (!scored || scored.totalQuestions !== 15) {
+        return res.status(400).json({
+          success: false,
+          message: 'Submit exactly the 15 diagnostic answers.',
+        });
+      }
+      const savedResult = await new QuizResult({
+        userId: req.user._id,
+        score: scored.score,
+        totalQuestions: scored.totalQuestions,
+        percentage: scored.percentage,
+        conceptScores: scored.conceptPercentages,
+        learningLevel: scored.learningLevel,
+        weakConcepts: scored.weakConcepts,
+        roadmap: scored.roadmap,
+      }).save();
+      return res.status(201).json({
+        success: true,
+        message: 'Quiz scored and saved successfully!',
+        data: { ...scored, savedId: savedResult._id },
+      });
+    } catch (error) {
+      console.error('Diagnostic submit error:', error);
+      return res.status(500).json({
+        success: false,
+        message: 'Could not score quiz.',
       });
     }
   }
 );
+
+// ============================================
+// SAVE DIAGNOSTIC QUIZ RESULT (deprecated)
+// ============================================
+
+app.post('/api/quiz-results', authenticateToken, (req, res) => {
+  // Deprecated 2027-01-01: this route saved whatever score the
+  // browser claimed. Scoring now happens server-side in
+  // POST /api/quiz/diagnostic/submit.
+  return res.status(410).json({
+    success: false,
+    message:
+      'This endpoint is retired. Submit answers to /api/quiz/diagnostic/submit.',
+  });
+});
 
 // ============================================
 // GET STUDENT QUIZ RESULTS

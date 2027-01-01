@@ -8,7 +8,7 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "node --test src/engine/shuffle.test.js src/engine/scoring.test.js"
+    "test": "node --test src/engine/scoring.test.js"
   },
   "dependencies": {
     "highlight.js": "^11.12.0",

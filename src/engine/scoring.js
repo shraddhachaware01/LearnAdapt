@@ -1,6 +1,6 @@
-function checkAnswer(question, userAnswer) {
-  return question.correctAnswer === userAnswer;
-}
+// Display helpers only. Quiz scoring itself is server-side
+// (backend/quizEngine.js) since 2027-01-01 — correct answers no
+// longer ship to the browser, so nothing here needs them.
 
 function getPercentage(correct, total) {
   if (total === 0) return 0;
@@ -13,48 +13,9 @@ function getLevel(percent) {
   return 'strong';
 }
 
-function calculateScores(questions, userAnswers) {
-  const scores = {};
-
-  for (let i = 0; i < questions.length; i++) {
-    const question = questions[i];
-    const concept = question.concept;
-
-    if (!scores[concept]) {
-      scores[concept] = { correct: 0, total: 0 };
-    }
-
-    scores[concept].total++;
-
-    if (checkAnswer(question, userAnswers[i])) {
-      scores[concept].correct++;
-    }
-  }
-
-  return scores;
-}
-
-function getWeakConcepts(scores) {
-  const weakConcepts = [];
-
-  for (const concept in scores) {
-    const { correct, total } = scores[concept];
-    const percentage = getPercentage(correct, total);
-
-    if (getLevel(percentage) === 'weak') {
-      weakConcepts.push(concept);
-    }
-  }
-
-  return weakConcepts;
-}
-
 // ONE roadmap rule everywhere (quiz result, dashboard, Python
 // analyser): weakest topic first, by exact score; equal scores keep
 // assessment order; strong topics (80%+) stay off the roadmap.
-// Prerequisite order is shown as learning guidance in the notes, not
-// used to reorder the roadmap — previously the quiz page and the
-// dashboard could disagree.
 function generateRoadmap(scores) {
   return Object.keys(scores)
     .map((concept, index) => ({
@@ -70,10 +31,4 @@ function generateRoadmap(scores) {
     .map(({ concept }) => concept);
 }
 
-export {
-  calculateScores,
-  getPercentage,
-  getLevel,
-  getWeakConcepts,
-  generateRoadmap,
-};
+export { getPercentage, getLevel, generateRoadmap };
