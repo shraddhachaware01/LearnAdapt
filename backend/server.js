@@ -18,8 +18,16 @@ const PracticeResult = require('./models/PracticeResult');
 const ChatConversation = require('./models/ChatConversation');
 const { answerQuestion, listTopics } = require('./rag');
 const { createRateLimiter } = require('./rateLimit');
+const { parseTrustProxy } = require('./proxyConfig');
 
 const app = express();
+
+// Behind Render's proxy, req.ip must be the real client address or
+// every visitor shares one per-IP rate-limit bucket. Trust exactly
+// one hop on Render (or when TRUST_PROXY_HEADERS says so); see
+// backend/proxyConfig.js. Never trust all hops: clients could then
+// spoof X-Forwarded-For to dodge the limits.
+app.set('trust proxy', parseTrustProxy());
 
 const PORT = process.env.PORT || 5001;
 
@@ -48,11 +56,18 @@ if (!AI_SERVICE_SECRET) {
   );
 }
 
-// Rate limits (in-memory, per instance; see backend/rateLimit.js).
+// Rate limits (in-memory, per instance, reset on restart; see
+// backend/rateLimit.js). Per-IP limits rely on the trust-proxy
+// setting above so each visitor gets their own bucket on Render.
 const registerLimiter = createRateLimiter({
   windowMs: 60 * 60 * 1000,
   max: 10,
   message: 'Too many registration attempts. Please try again later.',
+});
+const loginLimiter = createRateLimiter({
+  windowMs: 60 * 60 * 1000,
+  max: 30,
+  message: 'Too many login attempts. Please try again later.',
 });
 const chatLimiter = createRateLimiter({
   windowMs: 60 * 60 * 1000,
@@ -228,7 +243,7 @@ app.post('/api/auth/register', registerLimiter, async (req, res) => {
 // STUDENT LOGIN
 // ============================================
 
-app.post('/api/auth/login', async (req, res) => {
+app.post('/api/auth/login', loginLimiter, async (req, res) => {
   try {
     const { email, password } = req.body;
 
