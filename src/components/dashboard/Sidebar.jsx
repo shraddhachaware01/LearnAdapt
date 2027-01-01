@@ -7,11 +7,11 @@ const navigationItems = [
   { label: 'Diagnostic Quiz', path: '/quiz', icon: '✎', end: true },
   { label: 'My Learning', path: '/learn', icon: '▤', end: true },
   { label: 'AI Insights', path: '/dashboard#ai-insights', icon: '✧' },
-  { label: 'AI Tutor', path: '/ai-tutor', icon: '🤖', end: true },
+  { label: 'AI Tutor', path: '/ai-tutor', icon: '✦', end: true },
   { label: 'Learning Roadmap', path: '/dashboard#roadmap', icon: '⌁' },
   { label: 'Videos', path: '/videos', icon: '▷', end: true },
   { label: 'My Notes', path: '/notes', icon: '✎', end: true },
-  { label: 'Notes Assistant', path: '/notes#notes-assistant', icon: '💬' },
+  { label: 'Notes Assistant', path: '/notes#notes-assistant', icon: '◎' },
   { label: 'Practice', path: '/learn/practice', icon: '✏', end: true },
   { label: 'My Progress', path: '/dashboard#progress' },
 ];
@@ -92,7 +92,7 @@ const renderLink = (item) => (
       {/* BOTTOM CARD */}
       <div className="sidebar-bottom">
         <div className="sidebar-help">
-          <span>💜</span>
+          
           <p>Keep learning. Keep growing.</p>
         </div>
       </div>
