@@ -219,7 +219,7 @@ from a real run; the set must not be edited to inflate them.
 - **TF-IDF is keyword matching, not semantic search**, and the notes
   assistant uses no LLM (see Course Notes Assistant section).
 - **Analyser 16/16 is synthetic:** 16 hand-written profiles, not real
-  students (analyser/evaluator tests 12/12). Classmate testing with
+  students (analyser/evaluator tests 16/16). Classmate testing with
   10–20 real students has **not** been done yet; results, including
   negative ones, will be published here when it is.
 - **Free-tier hosting:** cold starts and sleep-when-idle are expected.
