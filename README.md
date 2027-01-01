@@ -10,6 +10,24 @@ The project initially focuses on **JavaScript learning**, helping students under
 
 Register, take the diagnostic quiz, and see your weakest-first roadmap on the dashboard. The frontend (Vercel), backend and AI service (Render free tier) are all deployed; free-tier services sleep when idle, so the first request after a pause can be slow — that is expected, not a bug.
 
+## Architecture
+
+```mermaid
+flowchart LR
+  Student -->|React/Vite on Vercel| Frontend
+  Frontend -->|JWT REST| Backend[Node/Express on Render]
+  Backend --> MongoDB[(MongoDB Atlas)]
+  Backend -->|quiz bank + scoring| Quiz[Server-side diagnostic]
+  Backend -->|TF-IDF retrieval| Notes[Notes Assistant]
+  Backend -->|shared-secret header| AI[Python/FastAPI on Render]
+  AI --> Gemini[Gemini tutor]
+  AI --> Analyser[Rule-based analyser]
+```
+
+The analyser is threshold rules over quiz scores, not a trained model.
+The Notes Assistant is TF-IDF keyword retrieval, not semantic search
+and not an LLM. The Gemini chat is the only LLM feature.
+
 ## Problem Statement
 
 Students learn at different speeds and have different levels of understanding. Traditional learning approaches often provide the same content to everyone, making it difficult for students to identify their knowledge gaps and decide what to study next.
@@ -18,11 +36,11 @@ LearnAdapt AI aims to address this problem through concept-wise performance anal
 
 ## Current Features
 
-- **Interactive Quiz:** Answer JavaScript questions to assess your understanding.
+- **Interactive Quiz:** Answer JavaScript questions to assess your understanding. The question bank and scoring are server-side — answers never ship to the browser.
 - **Instant Feedback:** See whether your selected answer is correct.
 - **Score Calculation:** View your overall quiz score and percentage.
 - **Concept-wise Analysis:** Identify strong, medium, and weak concepts.
-- **Personalized Learning Roadmap:** Receive an ordered list of concepts to review based on your performance and prerequisite relationships.
+- **Personalized Learning Roadmap:** Receive an ordered list of concepts to review, weakest topic first (one rule everywhere; prerequisite order is learning guidance in the notes, not used to reorder the roadmap).
 - **Progress Visualization:** View concept-level scores using progress bars.
 - **Retake Quiz:** Attempt the quiz again to reassess your knowledge.
 - **AI Tutor:** Chat with a Gemini-backed tutor (via the Python AI service), with saved conversation history, at `/ai-tutor`.
@@ -174,6 +192,23 @@ before this fix are not comparable with scores after it. Later the same day the 
 the diagnostic draws 3 per concept at random, so a retake can show
 different questions. Guard tests cover bank/draw counts.
 
+| Always-pick-A strategy | Score |
+| --- | --- |
+| Before fix (live run, 2026-12-29) | 73.33% |
+| After shuffle (2,000 seeded simulations) | 25.04% |
+| After shuffle (live run, 2026-12-30) | 13.33% (2/15, one run) |
+
+Server-side scoring (2027-01-01): the bank moved to
+`backend/quizBank.js`; `GET /api/quiz/diagnostic` returns 15 drawn
+questions with shuffled options and **no answers or explanations**,
+`POST /api/quiz/diagnostic/check` gives instant feedback after a
+question is answered, and `POST /api/quiz/diagnostic/submit` scores
+and saves the result on the server. The old route that saved a
+browser-claimed score now returns 410. Honest limit: instant
+feedback reveals each answer after that question is attempted —
+that is the learning feature; what is gone is reading all answers
+before attempting or faking a saved score.
+
 Honest notes from that test: there is no explicit topic-selection
 step before the quiz. The quiz result page and dashboard roadmap
 order were made consistent (weakest-first everywhere) on 2026-12-30,
@@ -220,8 +255,13 @@ correct refusals and false answers, scored by shared code in
 - `/api/analyze-performance` now requires login (401 unauthenticated),
   like the other student endpoints.
 - Rate limits (in-memory, per instance, reset on restart): register
-  10/hour/IP, AI Tutor chat 30/hour/user, notes assistant
-  60/hour/user — 429 with `Retry-After` after the limit.
+  10/hour/IP, login 30/hour/IP, AI Tutor chat 30/hour/user, notes
+  assistant 60/hour/user, quiz 300/hour/user — 429 with
+  `Retry-After` after the limit. Behind Render's proxy the backend
+  trusts exactly one proxy hop (`backend/proxyConfig.js`, override
+  with `TRUST_PROXY_HEADERS`) so per-IP limits count each visitor
+  separately instead of sharing one bucket; trusting all hops would
+  let clients spoof their address, so it never does that.
 - Backend no longer sends raw internal error text to clients.
 - AI service shared-secret lock, safe rollout: backend sends
   `x-ai-service-secret` only when `AI_SERVICE_SECRET` is set, and the
@@ -233,7 +273,7 @@ correct refusals and false answers, scored by shared code in
 - AI Tutor model: default `gemini-4-hydrogen` was checked against
   current Gemini model listings on 2026-12-30 and is a real model with
   a free tier; a `GEMINI_MODEL` value set in Render overrides it and
-  should be checked there. Live Tutor reply still to re-verify.
+  should be checked there. Live Tutor reply verified 2026-12-30.
 
 ### Known limits / next fixes
 
@@ -244,6 +284,20 @@ correct refusals and false answers, scored by shared code in
   10–20 real students has **not** been done yet; results, including
   negative ones, will be published here when it is.
 - **Free-tier hosting:** cold starts and sleep-when-idle are expected.
+- **Rough diagnostic:** 3 questions per concept, so one answer moves a
+  concept by about 33 points. It is a screening step combined with
+  practice, not a precise measurement.
+- **Rate limits reset on restart** and count per instance (in-memory);
+  they stop casual abuse, not a distributed attack.
+- **Embeddings comparison pending:** harness ready
+  (`backend/eval/compare-retrieval.js`, mock-tested), measured run
+  needs a Gemini key in the runner's own environment. No embeddings
+  numbers are claimed yet.
+- **Harder notes set pending results:** frozen 2027-01-01, not yet run.
+- **CI not green yet:** workflow prepared, push blocked by GitHub
+  workflow-file permission; no badge is claimed until a real green run.
+- **ESLint:** a review reported 59 errors (2027-01-01); not yet fixed,
+  lint is not in CI until it passes honestly.
 
 ## Technology Stack
 
@@ -294,13 +348,15 @@ Install Node.js and npm before running the project.
 ```text
 LearnAdapt/
 ├── src/                  React frontend (Vite)
-│   ├── engine/           question bank, scoring, shuffle/draw + tests
+│   ├── engine/           display helpers (scoring is server-side)
 │   ├── pages/            Home, Learn, Practice, Notes, Videos, AI Tutor
 │   ├── components/       dashboard components
 │   ├── Quiz.jsx          diagnostic quiz
 │   └── Dashboard.jsx
 ├── backend/              Node/Express API, MongoDB, TF-IDF notes RAG
-│   ├── eval/             frozen Notes Assistant evaluation set + script
+│   ├── quizBank.js       diagnostic bank (server-side only)
+│   ├── quizEngine.js     draw/check/score + guard tests
+│   ├── eval/             frozen evaluation sets, TF-IDF vs embeddings harness
 │   └── test/             Node test-runner tests
 ├── ai-service/           Python FastAPI analyser + Gemini tutor
 ├── vercel.json           SPA rewrite for direct routes
@@ -310,10 +366,9 @@ LearnAdapt/
 ## Future Enhancements
 
 - Classmate study with 10–20 real students, honest results published
-- Notes Assistant evaluation results, then embeddings compared on the
-  same frozen set
-- Server-side quiz scoring (answers currently ship to the browser)
+- Harder Notes Assistant set results + measured embeddings comparison
 - Screenshots and a short demo video in this README
+- Green CI run, then badge; fix ESLint errors and add lint to CI
 - Before-and-after assessment to measure improvement
 
 ## Project Goal
