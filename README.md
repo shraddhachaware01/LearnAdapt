@@ -179,20 +179,41 @@ step before the quiz. The quiz result page and dashboard roadmap
 order were made consistent (weakest-first everywhere) on 2026-12-30,
 and the rule-based analyser is no longer labelled "AI Powered".
 
-### Notes Assistant evaluation (frozen set, results pending)
+### Notes Assistant evaluation (frozen sets, measured)
 
 50 questions were frozen on 2026-12-30 before any tuning
 (`backend/eval/notes-assistant-questions.json`: 30 direct notes
-questions, 10 reworded, 10 off-topic that must be refused). Run:
+questions, 10 reworded, 10 off-topic that must be refused).
+
+Measured run (Claude review, 2027-01-01, same frozen set and script):
+
+| Measure | Result |
+| --- | --- |
+| Right section first | **38/40** (direct 30/30, reworded 8/10) |
+| Wrong refusals | 1/40 |
+| Wrong section | 1/40 |
+| Off-topic refused | **10/10** |
+
+Read this honestly: direct questions reuse the notes' own wording and
+the off-topic questions are easy (capital of France style), so 38/40
+alone overstates real student performance. A harder set was therefore
+frozen on 2027-01-01 before any tuning to it
+(`backend/eval/notes-assistant-questions-harder.json`: 20 grounded
+questions in student words avoiding notes headings, 10 near-JavaScript
+topics the notes do not cover — closures, hoisting, DOM, classes —
+that must be refused). Its results will be published here from a real
+run; neither set may be edited to inflate numbers.
 
 ```bash
 cd backend
-node eval/evaluate-notes-assistant.js
+node eval/evaluate-notes-assistant.js              # original 50
+node eval/evaluate-notes-assistant.js --set harder # harder 30
+node eval/evaluate-notes-assistant.js --set both
 ```
 
 It reports right-section-first, wrong refusals, wrong answers,
-correct refusals and false answers. Results will be published here
-from a real run; the set must not be edited to inflate them.
+correct refusals and false answers, scored by shared code in
+`backend/eval/evaluate.js` so future methods are judged identically.
 
 ### API security (2026-12-30)
 

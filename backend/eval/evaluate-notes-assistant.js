@@ -1,7 +1,10 @@
-// Notes Assistant evaluation over the frozen 50-question set.
-// Run from backend/:  node eval/evaluate-notes-assistant.js
+// Notes Assistant TF-IDF evaluation over frozen question sets.
+// Run from backend/:
+//   node eval/evaluate-notes-assistant.js            (original 50, frozen 2026-12-30)
+//   node eval/evaluate-notes-assistant.js --set harder
+//   node eval/evaluate-notes-assistant.js --set both
 //
-// Counts reported (no tuning to this set — it was frozen first):
+// Counts reported (no tuning to these sets — they were frozen first):
 // - right section first: top citation matches expected topic+heading
 // - wrong refusal: notes cover it, assistant refused
 // - wrong answer: answered, but top citation is a different section
@@ -9,56 +12,41 @@
 // - false answer: off-topic question answered anyway
 
 const { answerQuestion } = require('../rag');
-const { questions } = require('./notes-assistant-questions.json');
+const { scoreEvaluation, formatSummary } = require('./evaluate');
 
-const counts = {
-  rightSectionFirst: 0,
-  wrongRefusal: 0,
-  wrongAnswer: 0,
-  correctRefusal: 0,
-  falseAnswer: 0,
+const SETS = {
+  original: {
+    label: 'Notes Assistant evaluation (frozen 2026-12-30)',
+    file: './notes-assistant-questions.json',
+  },
+  harder: {
+    label: 'Notes Assistant harder evaluation (frozen 2027-01-01)',
+    file: './notes-assistant-questions-harder.json',
+  },
 };
 
-for (const item of questions) {
-  const result = answerQuestion(item.question);
-  const top = result.citations?.[0];
+function runSet(name) {
+  const set = SETS[name];
+  const { questions } = require(set.file);
+  const results = questions.map((item) => answerQuestion(item.question));
+  const scored = scoreEvaluation(questions, results);
+  scored.lines.forEach((line) => console.log(line));
+  console.log(`\n${formatSummary(set.label, questions, scored)}\n`);
+  return scored;
+}
 
-  if (item.kind === 'off-topic') {
-    if (result.refused) counts.correctRefusal += 1;
-    else counts.falseAnswer += 1;
-    console.log(
-      `${result.refused ? 'REFUSED-OK ' : 'FALSE-ANSWER'} [${item.kind}] ${item.question}`
-    );
-    continue;
-  }
-
-  if (result.refused) {
-    counts.wrongRefusal += 1;
-    console.log(`WRONG-REFUSAL [${item.kind}] ${item.question}`);
-  } else if (
-    top &&
-    top.topicId === item.topicId &&
-    top.heading === item.heading
-  ) {
-    counts.rightSectionFirst += 1;
-    console.log(`RIGHT-FIRST   [${item.kind}] ${item.question}`);
+if (require.main === module) {
+  const argIndex = process.argv.indexOf('--set');
+  const choice = argIndex >= 0 ? process.argv[argIndex + 1] : 'original';
+  if (choice === 'both') {
+    runSet('original');
+    runSet('harder');
+  } else if (SETS[choice]) {
+    runSet(choice);
   } else {
-    counts.wrongAnswer += 1;
-    console.log(
-      `WRONG-SECTION [${item.kind}] ${item.question} -> ` +
-        `${top ? `${top.topicId} / ${top.heading}` : 'no citation'} ` +
-        `(expected ${item.topicId} / ${item.heading})`
-    );
+    console.error(`Unknown --set "${choice}". Use original, harder or both.`);
+    process.exit(1);
   }
 }
 
-const groundedTotal = questions.filter((q) => q.kind !== 'off-topic').length;
-const offTopicTotal = questions.filter((q) => q.kind === 'off-topic').length;
-
-console.log('\n=== Notes Assistant evaluation (frozen 2026-12-30) ===');
-console.log(`Questions: ${questions.length} (${groundedTotal} in-notes, ${offTopicTotal} off-topic)`);
-console.log(`Right section first: ${counts.rightSectionFirst}/${groundedTotal}`);
-console.log(`Wrong refusals:      ${counts.wrongRefusal}/${groundedTotal}`);
-console.log(`Wrong answers:       ${counts.wrongAnswer}/${groundedTotal}`);
-console.log(`Correct refusals:    ${counts.correctRefusal}/${offTopicTotal}`);
-console.log(`False answers:       ${counts.falseAnswer}/${offTopicTotal}`);
+module.exports = { runSet, SETS };
