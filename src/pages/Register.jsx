@@ -91,7 +91,7 @@ function Register() {
 
         <h1>Create Account</h1>
         <p className="auth-subtitle">
-          Start your personalized learning journey with LearnAdapt AI.
+          Start your personalised learning journey with LearnAdapt AI.
         </p>
 
         <form onSubmit={handleSubmit}>

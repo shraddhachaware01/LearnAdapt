@@ -241,8 +241,63 @@ function Home() {
       </main>
 
       <footer className="home-footer">
-        <span>LearnAdapt AI · Learn Smarter. Learn Your Way.</span>
-        <span>Personalised JavaScript learning platform</span>
+        <div className="home-footer-main">
+          <div className="home-footer-brand">
+            <Link to="/" className="home-logo">
+              LearnAdapt<span> AI</span>
+            </Link>
+            <p>
+              Personalised JavaScript learning: a server-scored diagnostic, a
+              weakest-first roadmap, and notes answers with cited sources.
+            </p>
+            <p className="home-footer-honest">
+              Final-year project built solo. The Notes Assistant answers only
+              from course notes — or honestly refuses.
+            </p>
+          </div>
+          <nav className="home-footer-col" aria-label="Product">
+            <h3>Product</h3>
+            <Link to="/quiz">Diagnostic quiz</Link>
+            <Link to="/dashboard">Dashboard</Link>
+            <Link to="/notes">Notes Assistant</Link>
+            <Link to="/ai-tutor">AI Tutor</Link>
+            <Link to="/learn/practice">Practice</Link>
+          </nav>
+          <nav className="home-footer-col" aria-label="Account">
+            <h3>Account</h3>
+            <Link to="/login">Login</Link>
+            <Link to="/register">Create account</Link>
+            <Link to="/dashboard">Your roadmap</Link>
+          </nav>
+          <div className="home-footer-col">
+            <h3>Project</h3>
+            <a
+              href="https://learn-adapt-nine.vercel.app"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Live demo
+            </a>
+            <a
+              href="https://github.com/shraddhachaware01/LearnAdapt"
+              target="_blank"
+              rel="noreferrer"
+            >
+              GitHub repository
+            </a>
+            <a
+              href="https://github.com/shraddhachaware01/LearnAdapt#readme"
+              target="_blank"
+              rel="noreferrer"
+            >
+              README &amp; evaluation
+            </a>
+          </div>
+        </div>
+        <div className="home-footer-bottom">
+          <span>LearnAdapt AI · Learn smarter. Grow at your own pace.</span>
+          <span>Personalised JavaScript learning platform</span>
+        </div>
       </footer>
     </div>
   );

@@ -75,7 +75,7 @@ navigate('/dashboard');
 
         <h1>Welcome Back!</h1>
         <p className="auth-subtitle">
-          Login to continue your personalized learning journey.
+          Login to continue your personalised learning journey.
         </p>
 
         <form onSubmit={handleSubmit}>

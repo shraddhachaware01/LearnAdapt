@@ -161,9 +161,20 @@ body .home-cta{margin:clamp(52px,7vw,84px) auto 0;width:min(1180px,calc(100% - 4
 body .home-cta h2{color:#fff;font-size:clamp(26px,3.4vw,38px);font-weight:800;margin:0 0 12px}
 body .home-cta p{color:#c3c9dd;max-width:56ch;margin:0 auto 26px}
 body .home-cta a{padding:14px 28px;font-size:16px}
-body .home-footer{margin-top:64px;padding:30px clamp(20px,5vw,56px);color:var(--la-muted);
-  border-top:1px solid var(--la-line);background:#fff;font-size:14px;
-  display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+body .home-footer{margin-top:40px;padding:44px clamp(20px,5vw,56px) 0;color:var(--la-muted);
+  border-top:1px solid var(--la-line);background:#fff;font-size:14px}
+body .home-footer-main{width:min(1180px,100%);margin:0 auto;display:grid;
+  grid-template-columns:1.6fr 1fr 1fr 1fr;gap:clamp(24px,4vw,48px);padding-bottom:36px}
+body .home-footer-brand p{max-width:42ch;margin:16px 0 0;font-size:14.5px;line-height:1.65}
+body .home-footer-brand .home-footer-honest{color:var(--la-muted);font-size:13.5px}
+body .home-footer-col{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+body .home-footer-col h3{font-size:12px;font-weight:750;letter-spacing:.13em;
+  text-transform:uppercase;color:var(--la-navy);margin:6px 0 4px}
+body .home-footer-col a{color:var(--la-body);font-size:14.5px;font-weight:550}
+body .home-footer-col a:hover{color:var(--la-brand);text-decoration:none}
+body .home-footer-bottom{width:min(1180px,100%);margin:0 auto;padding:20px 0 26px;
+  border-top:1px solid var(--la-line);display:flex;justify-content:space-between;
+  gap:12px 24px;flex-wrap:wrap;font-size:13.5px}
 
 /* ---------- auth ---------- */
 body .auth-page{min-height:100svh;display:grid;place-items:center;padding:32px 20px;background:
@@ -193,6 +204,7 @@ body .auth-home-link{display:block;text-align:center;margin-top:16px;color:var(-
   body .home-hero{grid-template-columns:1fr}
   body .home-features,body .home-steps{grid-template-columns:1fr 1fr}
   body .home-proof-strip{grid-template-columns:1fr 1fr}
+  body .home-footer-main{grid-template-columns:1fr 1fr}
 }
 @media (max-width:640px){
   body .home-nav-links{gap:16px}
@@ -201,6 +213,9 @@ body .auth-home-link{display:block;text-align:center;margin-top:16px;color:var(-
   body .home-features,body .home-steps{grid-template-columns:1fr}
   body .home-proof-strip{grid-template-columns:1fr 1fr}
   body .auth-card{padding:28px 22px}
+  body .home-footer{margin-top:32px;padding-top:36px}
+  body .home-footer-main{grid-template-columns:1fr;gap:28px}
+  body .home-footer-bottom{flex-direction:column}
 }
 
 /* ---------- app shell / sidebar ---------- */
