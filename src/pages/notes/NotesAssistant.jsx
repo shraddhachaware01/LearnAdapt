@@ -85,7 +85,7 @@ function NotesAssistant() {
             will say so instead of guessing.
           </p>
         </div>
-        <div className="notes-header-icon">💬</div>
+        <div className="notes-header-icon">◎</div>
       </div>
 
       {!token ? (
